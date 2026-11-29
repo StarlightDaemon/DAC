@@ -97,10 +97,10 @@ $upload = $steps[10].Groups[2].Value
 $pathBlock = [regex]::Match($upload, '(?m)^          path: \|\r?\n((?:            [^\r\n]+\r?\n)+)')
 $paths = @($pathBlock.Groups[1].Value.TrimEnd() -split '\r?\n' | ForEach-Object { $_.Trim() })
 Assert-WorkflowPolicy (($paths -join '|') -ceq
-    'build/ci-package/DAC-0.1.0-dev-windows-x64.zip|build/ci-package/DAC-0.1.0-dev-windows-x64.zip.sha256')
+    'build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip|build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip.sha256')
 foreach ($setting in @(
     '        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2',
-    '          name: DAC-0.1.0-dev-windows-x64-${{ github.sha }}',
+    '          name: DAC-0.1.0-alpha.1-windows-x64-${{ github.sha }}',
     '          if-no-files-found: error', '          include-hidden-files: false',
     '          retention-days: 14', '          overwrite: false', '          archive: true')) {
     Assert-WorkflowPolicy (@($upload -split '\r?\n' | Where-Object { $_ -ceq $setting }).Count -eq 1)
@@ -113,11 +113,11 @@ function Invoke-ReceiptFixture([string]$Receipt = '', [switch]$OmitArchive, [swi
     $fixture = Join-Path $private ([Guid]::NewGuid().ToString('N'))
     $package = Join-Path $fixture 'build/ci-package'
     [void][IO.Directory]::CreateDirectory($package)
-    $archive = Join-Path $package 'DAC-0.1.0-dev-windows-x64.zip'
+    $archive = Join-Path $package 'DAC-0.1.0-alpha.1-windows-x64.zip'
     [IO.File]::WriteAllText($archive, 'receipt fixture bytes', [Text.UTF8Encoding]::new($false))
     $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    if (-not $Receipt) { $Receipt = $digest + '  DAC-0.1.0-dev-windows-x64.zip' + "`n" }
-    if ($WrongName) { $Receipt = $Receipt.Replace('DAC-0.1.0-dev-windows-x64.zip', 'unrelated.zip') }
+    if (-not $Receipt) { $Receipt = $digest + '  DAC-0.1.0-alpha.1-windows-x64.zip' + "`n" }
+    if ($WrongName) { $Receipt = $Receipt.Replace('DAC-0.1.0-alpha.1-windows-x64.zip', 'unrelated.zip') }
     [IO.File]::WriteAllText($archive + '.sha256', $Receipt, [Text.UTF8Encoding]::new($false))
     if ($OmitArchive) { [IO.File]::Delete($archive) }
     if ($OmitReceipt) { [IO.File]::Delete($archive + '.sha256') }
@@ -143,7 +143,7 @@ Assert-WorkflowPolicy ((Invoke-ReceiptFixture) -eq 0)
 Assert-WorkflowPolicy ((Invoke-ReceiptFixture -OmitArchive) -ne 0)
 Assert-WorkflowPolicy ((Invoke-ReceiptFixture -OmitReceipt) -ne 0)
 Assert-WorkflowPolicy ((Invoke-ReceiptFixture -Tamper) -ne 0)
-Assert-WorkflowPolicy ((Invoke-ReceiptFixture -Receipt ('0' * 64 + '  DAC-0.1.0-dev-windows-x64.zip' + "`n")) -ne 0)
+Assert-WorkflowPolicy ((Invoke-ReceiptFixture -Receipt ('0' * 64 + '  DAC-0.1.0-alpha.1-windows-x64.zip' + "`n")) -ne 0)
 Assert-WorkflowPolicy ((Invoke-ReceiptFixture -Receipt 'malformed receipt') -ne 0)
 Assert-WorkflowPolicy ((Invoke-ReceiptFixture -WrongName) -ne 0)
 # Negative exact-contract fixtures cover the entire YAML, including additions,
@@ -156,10 +156,24 @@ foreach ($modified in @(
     $workflow.Replace('run: ./tools/ci-windows.ps1 -Phase Installer','run: ./tools/test-installer.ps1'),
     $workflow.Replace('      - name: Verify installer integrity and privacy','        continue-on-error: true'+"`n"+'      - name: Verify installer integrity and privacy'),
     $workflow.Replace('      - name: Verify installer integrity and privacy','      - name: Unreviewed'+"`n"+'        run: echo bypass'+"`n"+'      - name: Verify installer integrity and privacy'),
-    $workflow.Replace('DAC-0.1.0-dev-windows-x64.zip.sha256','DAC-Setup-0.1.0-dev-windows-x64.exe'),
+    $workflow.Replace('DAC-0.1.0-alpha.1-windows-x64.zip.sha256','DAC-Setup-0.1.0-alpha.1-windows-x64.exe'),
     $workflow.Replace('de0fac2e4500dabe0009e67214ff5f5447ce83dd','v6'),
     $workflow.Replace('run: ./tools/ci-windows.ps1 -Phase Installer','if: false'+"`n"+'        run: ./tools/ci-windows.ps1 -Phase Installer')
 )) {Expect-Rejection {Assert-ReviewedWorkflow $modified}}
+# The tag-triggered release workflow is pinned the same way. Write permission exists
+# only in the draft job; the build job stays read-only and releases stay drafts.
+$release = [IO.File]::ReadAllText((Join-Path $repository '.github/workflows/release.yml')).Replace("`r`n","`n")
+Assert-ReviewedReleaseWorkflow $release; $script:checks++
+foreach ($modified in @(
+    $release.Replace("permissions:`n  contents: read","permissions:`n  contents: write"),
+    $release.Replace("  push:`n    tags: ['v*']","  push:`n    branches: [main]"),
+    $release.Replace("  push:","  pull_request_target:`n  push:"),
+    $release.Replace("'--draft', ",''),
+    $release.Replace('run: ./tools/ci-windows.ps1 -Phase Audit','if: false'+"`n"+'        run: ./tools/ci-windows.ps1 -Phase Audit'),
+    $release.Replace('9000827ccba6bdab643e8b6fd33ac0654aef8333','v8'),
+    $release.Replace('de0fac2e4500dabe0009e67214ff5f5447ce83dd','v6'),
+    $release.Replace('persist-credentials: false','persist-credentials: true')
+)) {Expect-Rejection {Assert-ReviewedReleaseWorkflow $modified}}
 $evidence=[pscustomobject]@{verification='passed';embeddedPayloadChecked=$true;embeddedPayloadFiles=28;payloadFiles=28;fixture=$false;unsigned=$true;productExecuted=$false;sourceCommit=('a'*40);sourceTreeSha256=('b'*64)}
 Assert-InstallerVerification $evidence; $script:checks++
 foreach ($field in @('verification','embeddedPayloadChecked','embeddedPayloadFiles','payloadFiles','fixture','unsigned','productExecuted','sourceCommit','sourceTreeSha256')) {

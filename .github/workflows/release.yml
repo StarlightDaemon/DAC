@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    name: Release build and verification
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Mask runner paths
+        timeout-minutes: 1
+        run: |
+          foreach ($path in @($env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:USERPROFILE)) {
+            if ($path) {
+              Write-Output "::add-mask::$path"
+              Write-Output ('::add-mask::' + $path.Replace('\', '/'))
+            }
+          }
+          ('DAC_CI_STARTED_UTC=' + [DateTime]::UtcNow.ToString('O')) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Checkout tagged revision
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        timeout-minutes: 5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          show-progress: false
+      - name: Verify pinned build inputs
+        timeout-minutes: 20
+        run: ./tools/ci-windows.ps1 -Phase Bootstrap
+      - name: Build and test Release
+        timeout-minutes: 10
+        run: ./tools/ci-windows.ps1 -Phase Release
+      - name: Build and test Debug
+        timeout-minutes: 10
+        run: ./tools/ci-windows.ps1 -Phase Debug
+      - name: Analyze production source
+        timeout-minutes: 10
+        run: ./tools/ci-windows.ps1 -Phase Analyze
+      - name: Verify reproducibility and package integrity
+        timeout-minutes: 10
+        run: ./tools/ci-windows.ps1 -Phase Package
+      - name: Verify installer integrity and privacy
+        timeout-minutes: 8
+        run: ./tools/ci-windows.ps1 -Phase Installer
+      - name: Audit publication privacy
+        timeout-minutes: 10
+        run: ./tools/ci-windows.ps1 -Phase Audit
+      - name: Stage release files
+        timeout-minutes: 2
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./tools/stage-release.ps1 -Tag $env:RELEASE_TAG
+      - name: Upload staged release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: release-${{ github.ref_name }}
+          path: build/release/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 7
+          compression-level: 0
+          overwrite: false
+          archive: true
+
+  draft:
+    name: Create draft prerelease
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download staged release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: release-${{ github.ref_name }}
+          path: release
+      - name: Create draft release
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $assets = @(Get-ChildItem -LiteralPath release/assets -File | Sort-Object Name | ForEach-Object FullName)
+          if ($assets.Count -ne 5) { throw 'Expected exactly five staged release files.' }
+          $flags = @('--draft', '--verify-tag', '--title', ('DAC ' + $env:RELEASE_TAG.Substring(1)), '--notes-file', 'release/release-notes.md')
+          if ($env:RELEASE_TAG.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:RELEASE_TAG @flags @assets
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed.' }
+          Write-Output 'Draft release created. Review and publish it on GitHub.'

@@ -32,7 +32,7 @@ foreach ($file in $spec.files) {
     [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
     Copy-Item -LiteralPath (Join-Path $output $relative) -Destination $target
 }
-$fixtureExe=Join-Path $fixture 'DAC-Setup-0.1.0-dev-windows-x64.exe'
+$fixtureExe=Join-Path $fixture 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe'
 $fixtureInclude=Join-Path $fixture 'payload.iss'
 $include=[IO.File]::ReadAllText($fixtureInclude).Replace($output,$fixture)
 [IO.File]::WriteAllText($fixtureInclude,$include,[Text.UTF8Encoding]::new($false))

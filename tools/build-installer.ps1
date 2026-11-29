@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string]$Archive='build/ci-package/DAC-0.1.0-dev-windows-x64.zip',
+    [string]$Archive='build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip',
     [string]$OutputDirectory='build/installer',
     [string]$FixtureRoot='',
     [string]$FixtureId=''
@@ -55,7 +55,7 @@ if (-not $process.WaitForExit(120000)) { $process.Kill($true);throw 'Owned insta
 [IO.File]::WriteAllText((Join-Path $output 'compiler.stdout.log'),$stdout.GetAwaiter().GetResult(),$utf8)
 [IO.File]::WriteAllText((Join-Path $output 'compiler.stderr.log'),$stderr.GetAwaiter().GetResult(),$utf8)
 if ($process.ExitCode -ne 0) { throw 'Installer compilation failed; inspect private compiler logs.' }
-$name=if ($FixtureRoot) {'DAC-Setup-0.1.0-dev-windows-x64-fixture.exe'} else {'DAC-Setup-0.1.0-dev-windows-x64.exe'}
+$name=if ($FixtureRoot) {'DAC-Setup-0.1.0-alpha.1-windows-x64-fixture.exe'} else {'DAC-Setup-0.1.0-alpha.1-windows-x64.exe'}
 $installer=Join-Path $output $name
 Assert-InstallerSourceUnchanged $sourceIdentity (Get-InstallerSourceIdentity)
 $receipt=[ordered]@{

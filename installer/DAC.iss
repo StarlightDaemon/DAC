@@ -8,17 +8,17 @@
 #endif
 #ifdef FixtureRoot
   #define TargetDir FixtureRoot + "\installed"
-  #define OutputName "DAC-Setup-0.1.0-dev-windows-x64-fixture"
+  #define OutputName "DAC-Setup-0.1.0-alpha.1-windows-x64-fixture"
 #else
   #define TargetDir "{localappdata}\Programs\DAC"
-  #define OutputName "DAC-Setup-0.1.0-dev-windows-x64"
+  #define OutputName "DAC-Setup-0.1.0-alpha.1-windows-x64"
 #endif
 #define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{BB5697BB-B07F-4DD9-BD9B-8991BDF19A64}_is1"
 
 [Setup]
 AppId={{BB5697BB-B07F-4DD9-BD9B-8991BDF19A64}
 AppName=DAC
-AppVersion=0.1.0-dev
+AppVersion=0.1.0-alpha.1
 AppPublisher=StarlightDaemon
 AppPublisherURL=https://github.com/StarlightDaemon/DAC
 DefaultDirName={#TargetDir}
@@ -46,7 +46,7 @@ WizardStyle=modern
 SignedUninstaller=no
 VersionInfoVersion=0.1.0.0
 VersionInfoProductVersion=0.1.0.0
-VersionInfoProductTextVersion=0.1.0-dev
+VersionInfoProductTextVersion=0.1.0-alpha.1
 #ifdef FixtureRoot
 UninstallDisplayName=DAC isolated installer fixture
 #endif

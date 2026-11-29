@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Bootstrap','Release','Debug','Analyze','Package','Installer','Audit')][string]$Phase,[string]$InstallerDirectory='build/ci-installer',[string]$Archive='build/ci-package/DAC-0.1.0-dev-windows-x64.zip')
+param([Parameter(Mandatory)][ValidateSet('Bootstrap','Release','Debug','Analyze','Package','Installer','Audit')][string]$Phase,[string]$InstallerDirectory='build/ci-installer',[string]$Archive='build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip')
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Never expose OS exceptions, tool output, test output, or XML in public CI logs.
@@ -30,7 +30,14 @@ function Assert-ReviewedWorkflow([string]$Workflow) {
     $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
     # Full reviewed workflow: pins triggers, permissions, jobs, every exact step,
     # commands, timeout budgets, action identities and artifact paths/settings.
-    if ($digest -cne 'e3a6d9d98604ffecb6e1b3f6348eabcfb6cef5b31cc37914a6375c7fb32c02af') {throw 'Workflow differs from the reviewed exact contract.'}
+    if ($digest -cne 'f12bf9fa0b59d7755b0f064e103a20c279161bdf3983e9f97271d3d7307a6c4b') {throw 'Workflow differs from the reviewed exact contract.'}
+}
+function Assert-ReviewedReleaseWorkflow([string]$Workflow) {
+    $bytes=[Text.UTF8Encoding]::new($false).GetBytes($Workflow.Replace("`r`n","`n"))
+    $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    # Tag-only trigger, read-only build job, write permission only in the draft job,
+    # draft-only creation, and the same pinned action identities and CI phases.
+    if ($digest -cne '6ed06de4b655fce25216f5ce1e056f7c643ec65749209f57ff5635191cb35f5a') {throw 'Release workflow differs from the reviewed exact contract.'}
 }
 function Assert-InstallerVerification($Evidence) {
     if ($Evidence.verification -cne 'passed' -or $Evidence.embeddedPayloadChecked -ne $true -or
@@ -128,6 +135,7 @@ function Assert-CiAnalysisReport([string]$Path) {
 
 if ($Phase -eq 'Bootstrap') {
     $null = Invoke-PrivateScript 'ci-driver-regression' 'test-ci.ps1'
+    $null = Invoke-PrivateScript 'release-staging-regression' 'test-release.ps1' @() 120
     Write-Output 'Microsoft manifest metadata discrepancy remains unresolved; the reviewed archive lock is used. No manifest digest pass is claimed.'
     $null = Invoke-PrivateScript 'toolchain-bootstrap' 'bootstrap-toolchain.ps1' @() 1080
     $lock = Get-Content -LiteralPath tools/toolchain-lock.json -Raw | ConvertFrom-Json
@@ -174,7 +182,7 @@ if ($Phase -eq 'Package') {
     $null = Invoke-PrivateScript 'pe-integrity' 'verify-pe.ps1' @('-Executable','build/ci-release/DAC.exe')
     $null = Invoke-PrivateScript 'package-regression' 'test-package.ps1' @('-Executable','build/ci-release/DAC.exe')
     $null = Invoke-PrivateScript 'package-create' 'package.ps1' @('-BuildDirectory','build/ci-release','-PackageDirectory','build/ci-package')
-    $null = Invoke-PrivateScript 'package-verify' 'verify-package.ps1' @('-Archive','build/ci-package/DAC-0.1.0-dev-windows-x64.zip')
+    $null = Invoke-PrivateScript 'package-verify' 'verify-package.ps1' @('-Archive','build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip')
     Write-Output 'Independent Release bytes and normalized package integrity: passed. No distribution artifact is uploaded.'
 }
 
@@ -190,8 +198,8 @@ if ($Phase -eq 'Installer') {
     $reproDirectory=$InstallerDirectory+'-repro'
     $null=Invoke-PrivateScript 'installer-build' 'build-installer.ps1' @('-Archive',$archive,'-OutputDirectory',$InstallerDirectory) 180
     $null=Invoke-PrivateScript 'installer-independent-build' 'build-installer.ps1' @('-Archive',$archive,'-OutputDirectory',$reproDirectory) 180
-    $first=$InstallerDirectory+'/DAC-Setup-0.1.0-dev-windows-x64.exe'
-    $second=$reproDirectory+'/DAC-Setup-0.1.0-dev-windows-x64.exe'
+    $first=$InstallerDirectory+'/DAC-Setup-0.1.0-alpha.1-windows-x64.exe'
+    $second=$reproDirectory+'/DAC-Setup-0.1.0-alpha.1-windows-x64.exe'
     if ((Get-Item -LiteralPath $first).Length -gt 32MB -or (Get-Item -LiteralPath $second).Length -gt 32MB -or
         [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $repository $first))) -cne [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $repository $second)))) {throw 'Independent installer outputs differ.'}
     $receipts=@(foreach ($installer in @($first,$second)) {
@@ -219,8 +227,8 @@ if ($Phase -eq 'Audit') {
     # Full history from the reviewed publication root, plus final worktree and package.
     $log = @(Invoke-PrivateScript 'publication-privacy' 'audit-publication.ps1' @(
         '-Base','48f8d00b1eb2d46a6b0629e339d2716b4a0b76d0','-IncludeWorktree',
-        '-PackageDirectory',(Join-Path (Split-Path $Archive -Parent) 'DAC-0.1.0-dev-windows-x64'),'-PackageEntryList',$entryList,
-        '-Installer',($InstallerDirectory+'/DAC-Setup-0.1.0-dev-windows-x64.exe'),
+        '-PackageDirectory',(Join-Path (Split-Path $Archive -Parent) 'DAC-0.1.0-alpha.1-windows-x64'),'-PackageEntryList',$entryList,
+        '-Installer',($InstallerDirectory+'/DAC-Setup-0.1.0-alpha.1-windows-x64.exe'),
         '-Report','out/private/ci/publication-audit.json') 540)
     $audit = Get-Content -LiteralPath $log[-1] -Raw | ConvertFrom-Json
     if ($audit.result -cne 'passed' -or $audit.findings -ne 0 -or $audit.packageFiles -ne 28 -or -not $audit.worktreeIncluded -or $audit.installerIncluded -ne $true -or

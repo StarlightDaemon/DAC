@@ -26,7 +26,7 @@
 #endif
 
 namespace dac {
-constexpr char kVersion[]="0.1.0"; // Independent standalone product version.
+constexpr char kVersion[]="0.1.0-alpha.1"; // Independent standalone product version.
 struct IntegrationSettings { bool startupSetup=false; int trayAction=0,appearance=0; };
 std::string SerializeIntegration(const IntegrationSettings& value) {
     return "version=1\nstartupSetup="+std::to_string(value.startupSetup)+"\ntrayAction="+std::to_string(value.trayAction)+"\nappearance="+std::to_string(value.appearance)+"\n";

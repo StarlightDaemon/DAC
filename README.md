@@ -5,7 +5,7 @@ independently. It has its own executable, tray icon, settings, and lifecycle.
 It requires no Windhawk, browser runtime, service, administrator rights, account,
 internet connection, or telemetry.
 
-**0.1.0 development candidate; Windows 11 x64 qualification target.** Build and test
+**0.1.0-alpha.1 prerelease; Windows 11 x64 qualification target.** Build and test
 results and remaining limits are in [verification](docs/VERIFICATION.md)
 and the [feature-parity matrix](docs/FEATURE_PARITY.md). Synthetic/private-desktop
 tests do not establish physical multi-monitor reliability or production readiness.

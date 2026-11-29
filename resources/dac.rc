@@ -15,12 +15,12 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "StarlightDaemon\0"
    VALUE "FileDescription", "DAC — Display Activity Controls\0"
-   VALUE "FileVersion", "0.1.0-dev\0"
+   VALUE "FileVersion", "0.1.0-alpha.1\0"
    VALUE "InternalName", "DAC\0"
    VALUE "LegalCopyright", "Copyright (c) 2026 StarlightDaemon\0"
    VALUE "OriginalFilename", "DAC.exe\0"
    VALUE "ProductName", "DAC — Display Activity Controls\0"
-   VALUE "ProductVersion", "0.1.0-dev\0"
+   VALUE "ProductVersion", "0.1.0-alpha.1\0"
   END
  END
  BLOCK "VarFileInfo"

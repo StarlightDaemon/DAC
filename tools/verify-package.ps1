@@ -11,7 +11,7 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $spec = Get-PackageSpecification
 $expectedFiles = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 foreach ($file in $spec.files) { $expectedFiles.Add($file.path, $file) }
-if (-not $Archive) { $Archive = Join-Path $repository 'packages/DAC-0.1.0-dev-windows-x64.zip' }
+if (-not $Archive) { $Archive = Join-Path $repository 'packages/DAC-0.1.0-alpha.1-windows-x64.zip' }
 $archivePath = (Resolve-Path -LiteralPath $Archive).Path
 $archiveFile = Get-Item -LiteralPath $archivePath
 if ($archiveFile.Length -gt 32MB) { throw 'Archive exceeds the 32 MiB verification limit.' }
@@ -193,7 +193,7 @@ try {
         }
     }
     Visit-Version $versionOffset $versionEnd
-    if ($versions.Count -ne 1 -or $versions[0] -cne '0.1.0-dev' -or $peReceipt.version -cne $versions[0]) { throw 'Executable/receipt product version mismatch.' }
+    if ($versions.Count -ne 1 -or $versions[0] -cne '0.1.0-alpha.1' -or $peReceipt.version -cne $versions[0]) { throw 'Executable/receipt product version mismatch.' }
 
     # Bound allocations above, then reproduce the normalized ZIP using ZIP payloads
     # alone. This is independent of the staging directory and its timestamps.

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.0-alpha.1 — unreleased
+
+First public prerelease of standalone DAC, for Windows 11 x64.
+
+- **Installer.** A per-user Setup (no administrator rights) installs to
+  `%LOCALAPPDATA%\Programs\DAC` with a Start menu entry and an optional desktop
+  shortcut. It never starts DAC, registers login startup or replaces a portable
+  copy; uninstall keeps your preferences. The portable ZIP is still available.
+- **Display controls.** A tray panel shows each connected display's state, reason
+  and countdown, with Start, Stop and temporary keep-awake (5–60 minutes, a custom
+  1–1440 minutes, or until a time within 24 hours).
+- **Friendly display names**, set in Advanced settings and shared across profiles.
+- **Display inspector and OS-only rescan** under Diagnostics, and a **visual
+  display map** for picking a display by its position.
+- **Background running-application rules**: a running program can pause automatic
+  protection on chosen displays, regardless of focus.
+- **Release tooling.** Tagged releases are built and verified by GitHub Actions
+  (Release and Debug test suites, static analysis, reproducible package and
+  installer, privacy audit) and attached to a draft release with SHA-256 checksums.
+- Operator-run real-hardware safety harness and runbook for staged monitor testing.
+
+Known limits: the files are unsigned, so Windows SmartScreen may warn. Automatic
+protection and hardware power control start off. DAC has not yet been qualified on
+real monitors; hardware power control (DDC/CI) is experimental. See
+[qualification](https://github.com/StarlightDaemon/DAC/blob/main/docs/QUALIFICATION.md).
+
 ## 0.1.0 development candidate — 2026-10-08
 
 - Establish independent standalone native Windows application history and versioning.
