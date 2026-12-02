@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "archiveRoot": "DAC-0.1.0-dev-windows-x64",
+  "archiveRoot": "DAC-0.1.0-alpha.1-windows-x64",
   "files": [
     {
       "kind": "build",

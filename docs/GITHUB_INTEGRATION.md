@@ -15,7 +15,7 @@
    trusted saver visuals, real tray/shell/startup, and session transitions.
 6. Authorize any physical DDC testing separately, with a recovery plan for the
    exact monitor/adapter combination. Do not bundle it into routine desktop tests.
-7. Decide signing and prerelease naming; publish the first standalone prerelease
+7. Prerelease naming is decided (`0.1.0-alpha.1`); signing is still open. Publish the first standalone prerelease
    only after explicit tag/release/upload authority.
 
 The published branch and draft PR were separately authorized. This document does
@@ -24,7 +24,7 @@ hardware operation, or any additional remote mutation.
 
 ## Windows CI foundation
 
-`.github/workflows/windows-ci.yml` validates standalone DAC 0.1.0-dev on a
+`.github/workflows/windows-ci.yml` validates standalone DAC 0.1.0-alpha.1 on a
 GitHub-hosted `windows-2025` x64 runner. It runs for all pull requests (including
 drafts) and pushes to `main` and `feature/standalone-publication`, without path
 filters. Pull requests use checkout's default event revision: the synthetic merge
@@ -99,15 +99,15 @@ After `Audit`, two final workflow steps run only when
 `success() && github.event_name == 'push' && github.ref == 'refs/heads/main'`.
 The first requires both exact package files and recalculates the ZIP's SHA-256,
 requiring the adjacent receipt to match the digest and exact archive filename.
-The second uploads only `build/ci-package/DAC-0.1.0-dev-windows-x64.zip` and
-`build/ci-package/DAC-0.1.0-dev-windows-x64.zip.sha256`. A missing file, mismatched
+The second uploads only `build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip` and
+`build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip.sha256`. A missing file, mismatched
 receipt or any prior failed/cancelled validation prevents upload. PR events and
 feature pushes cannot upload. The upload action also fails if no files are found;
 the preceding guard is needed because that action setting alone does not require
 every listed file to exist. Hidden files and artifact overwrites are disabled.
 The two files are wrapped in a GitHub Actions ZIP with compression level 0 and
 14-day retention. The artifact name is
-`DAC-0.1.0-dev-windows-x64-<full tested commit SHA>` using `github.sha`.
+`DAC-0.1.0-alpha.1-windows-x64-<full tested commit SHA>` using `github.sha`.
 
 ### Output and local reproduction
 
@@ -145,7 +145,7 @@ no cache is used in the hosted workflow.
 This mechanism is intended for development qualification, including a separate
 three-monitor desktop. It creates an expiring Actions artifact, not a GitHub
 Release, tag, signed installer or public prerelease. DAC remains an unsigned,
-unqualified `0.1.0-dev` candidate. Download and checksum verification do not
+unqualified `0.1.0-alpha.1` candidate. Download and checksum verification do not
 qualify physical monitor behavior or authorize product execution.
 
 1. Sign in to GitHub with repository read access and open
@@ -154,7 +154,7 @@ qualify physical monitor behavior or authorize product execution.
    run. Confirm its full source commit SHA and the successful upload step. A PR
    run or an older validation-only run will have no development artifact.
 2. In that run's summary, find **Artifacts** and download
-   `DAC-0.1.0-dev-windows-x64-<full commit SHA>`. Check the name against the selected
+   `DAC-0.1.0-alpha.1-windows-x64-<full commit SHA>`. Check the name against the selected
    run's commit. Artifacts expire after 14 days and can be deleted earlier; if
    missing or expired, use a newer successful main push with a confirmed artifact.
    Do not substitute a PR/feature build. GitHub documents the
@@ -168,20 +168,20 @@ qualify physical monitor behavior or authorize product execution.
 $ErrorActionPreference = 'Stop'
 $sourceCommit = '<full commit SHA from the selected main push>'
 if ($sourceCommit -cnotmatch '^[0-9a-f]{40}$') { throw 'Enter the full run commit SHA.' }
-$artifactName = 'DAC-0.1.0-dev-windows-x64-' + $sourceCommit
+$artifactName = 'DAC-0.1.0-alpha.1-windows-x64-' + $sourceCommit
 $outerZip = Join-Path $PWD ($artifactName + '.zip')
 $download = Join-Path $PWD ('DAC-download-' + $sourceCommit)
 Expand-Archive -LiteralPath $outerZip -DestinationPath $download
-$portableZip = Join-Path $download 'DAC-0.1.0-dev-windows-x64.zip'
+$portableZip = Join-Path $download 'DAC-0.1.0-alpha.1-windows-x64.zip'
 $receipt = $portableZip + '.sha256'
 $digest = (Get-FileHash -LiteralPath $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
-$expectedReceipt = $digest + '  DAC-0.1.0-dev-windows-x64.zip' + "`n"
+$expectedReceipt = $digest + '  DAC-0.1.0-alpha.1-windows-x64.zip' + "`n"
 if ([IO.File]::ReadAllText($receipt) -cne $expectedReceipt) {
     throw 'Portable archive checksum mismatch; stop qualification.'
 }
 'Portable archive checksum verified: ' + $digest
 Expand-Archive -LiteralPath $portableZip -DestinationPath (Join-Path $download 'portable')
-$root = Join-Path $download 'portable/DAC-0.1.0-dev-windows-x64'
+$root = Join-Path $download 'portable/DAC-0.1.0-alpha.1-windows-x64'
 Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS.txt')
 $exeLines = @(Get-Content -LiteralPath (Join-Path $root 'SHA256SUMS.txt') |
     Where-Object { $_ -cmatch '^[0-9a-f]{64}  DAC\.exe$' })
@@ -244,3 +244,24 @@ lock held by a Microsoft compiler telemetry process. No process was interrupted.
 The hosted runs successfully bootstrapped before compilation, establishing CI
 execution in the tested GitHub runner environment. This does not qualify
 physical desktop behavior or eliminate the documented toolchain-manifest caveat.
+
+## Release workflow
+
+`.github/workflows/release.yml` runs only when a `v*` tag is pushed. Its build job
+has read-only repository access and runs the same seven `tools/ci-windows.ps1`
+phases as Windows CI on the tagged commit. `tools/stage-release.ps1` then checks
+that the tag is exactly `v` plus the version in `tools/package-manifest.json`,
+re-verifies the Setup and portable ZIP against their `.sha256` receipts, writes
+`SHA256SUMS.txt`, and builds the release notes from the matching `CHANGELOG.md`
+section (it refuses a tag with no written entry). A separate job, the only one
+with `contents: write`, downloads those five files and creates a **draft** GitHub
+release, marked as a prerelease when the version has a suffix such as `-alpha.1`.
+Nothing is published until the owner reviews the draft and publishes it by hand.
+
+The workflow is pinned like Windows CI: `tools/ci-windows.ps1` holds its exact
+SHA-256, and `tools/test-ci.ps1` rejects edits such as write access for the build
+job, publishing instead of drafting, branch or pull-request triggers, skipped
+phases and unpinned actions. `tools/test-release.ps1` exercises the staging
+script with synthetic files and runs in the Bootstrap phase. Files are unsigned;
+signing remains a separate decision. Steps for cutting a release are in
+[RELEASING](RELEASING.md).

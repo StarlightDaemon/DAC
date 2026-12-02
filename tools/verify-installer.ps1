@@ -28,7 +28,7 @@ $source=Get-InstallerSourceIdentity
 if ($receipt.sourceCommit -cne $source.commit -or $receipt.sourceTreeSha256 -cne $source.sha256 -or
     $receipt.sourceFiles -ne $source.files -or $receipt.workingTreeModified -ne $source.modified) {throw 'Installer source provenance mismatch.'}
 if ($RequireShipping -and ($receipt.fixture -ne $false -or $receipt.fixtureId -cne '' -or
-    $receipt.installer -cne 'DAC-Setup-0.1.0-dev-windows-x64.exe' -or [IO.Path]::GetFileName($exe) -cne $receipt.installer)) {throw 'Shipping installer required.'}
+    $receipt.installer -cne 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe' -or [IO.Path]::GetFileName($exe) -cne $receipt.installer)) {throw 'Shipping installer required.'}
 if ((Get-Item -LiteralPath $exe).Length -lt 128 -or (Get-Item -LiteralPath $exe).Length -gt 32MB) {throw 'Invalid installer size.'}
 $compiler=& (Join-Path $PSScriptRoot 'bootstrap-installer.ps1') -Offline -VerifyOnly | ConvertFrom-Json
 if ($compiler.verification -cne 'passed' -or $compiler.inventoryFiles -ne 132) {throw 'Compiler provenance incomplete.'}

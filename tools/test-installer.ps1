@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string]$Archive='build/ci-package/DAC-0.1.0-dev-windows-x64.zip',
+    [string]$Archive='build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip',
     [string]$BuildDirectory='build/ci-release',
     [switch]$AuditOnly,
     [switch]$Worker,
@@ -167,7 +167,7 @@ $beforePreferences=TreeHashes $livePreferences
 $liveRun=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run')
 $beforeRun=if ($liveRun) {$liveRun.GetValue('DAC',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)} else {$null}
 if ($liveRun) {$liveRun.Dispose()}
-$setup=Join-Path $FixtureRoot 'compiler/DAC-Setup-0.1.0-dev-windows-x64-fixture.exe'
+$setup=Join-Path $FixtureRoot 'compiler/DAC-Setup-0.1.0-alpha.1-windows-x64-fixture.exe'
 $installed=Join-Path $FixtureRoot 'installed'
 $silent=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 $registryPath='Software\DAC-Installer-Fixtures\'+$FixtureId

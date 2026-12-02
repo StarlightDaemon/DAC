@@ -68,7 +68,7 @@ int HardwareHelper(int count,wchar_t** args) {
 int Main(int count,wchar_t** args) {
     if(!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32))return 3;
     if(count==2&&wcscmp(args[1],L"--help")==0){Print(
-        "DAC 0.1.0 - Display Activity Controls\n"
+        "DAC 0.1.0-alpha.1 - Display Activity Controls\n"
         "Usage: DAC.exe [--background] [--run-for-seconds 1..86400]\n"
         "               [--config-directory <existing absolute local directory>]\n"
         "       DAC.exe --help | --version | --stop\n"
@@ -79,7 +79,7 @@ int Main(int count,wchar_t** args) {
         "Keep-awake timers do not prevent Windows sleep or guarantee monitor power.\n"
         "--config-directory selects a separate profile; shares, mapped drives and reparse paths are rejected.\n"
         "Emergency exit: Ctrl+Alt+Shift+F12. --stop affects this user/session only.\n");return 0;}
-    if(count==2&&wcscmp(args[1],L"--version")==0){Print("DAC 0.1.0\n");return 0;}
+    if(count==2&&wcscmp(args[1],L"--version")==0){Print("DAC 0.1.0-alpha.1\n");return 0;}
     if(count==2&&wcscmp(args[1],L"--stop")==0)return RequestStop();
     if(count>1&&wcscmp(args[1],L"--power-helper")==0)return HardwareHelper(count,args);
     DWORD lifetime=0;

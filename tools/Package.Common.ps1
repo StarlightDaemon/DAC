@@ -16,7 +16,7 @@ function Assert-PackageName([string]$Name) {
 
 function Get-PackageSpecification {
     $spec = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package-manifest.json') -Raw | ConvertFrom-Json
-    if ($spec.formatVersion -ne 1 -or $spec.archiveRoot -cne 'DAC-0.1.0-dev-windows-x64') {
+    if ($spec.formatVersion -ne 1 -or $spec.archiveRoot -cne 'DAC-0.1.0-alpha.1-windows-x64') {
         throw 'Unsupported package manifest identity.'
     }
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)

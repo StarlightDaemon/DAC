@@ -54,8 +54,8 @@ DAC native toolchain, Fujin, regression, static analysis and privacy gates remai
 ./tools/build-installer.ps1
 ./tools/test-installer.ps1
 ./tools/verify-installer.ps1 `
-    -Installer build/installer/DAC-Setup-0.1.0-dev-windows-x64.exe `
-    -Archive build/ci-package/DAC-0.1.0-dev-windows-x64.zip
+    -Installer build/installer/DAC-Setup-0.1.0-alpha.1-windows-x64.exe `
+    -Archive build/ci-package/DAC-0.1.0-alpha.1-windows-x64.zip
 ```
 
 Bootstrap checks archive SHA-256, size and valid pinned Authenticode certificate
@@ -122,7 +122,10 @@ metadata and all 28 embedded product files. Metadata and product files receive
 the existing path, credential and identity rules without the vendor-token
 exception. The existing narrowly pinned whole-token exception remains restricted
 to installer/runtime ASCII identity findings. Raw evidence stays ignored and is
-never uploaded. Installer binaries are not downloadable CI artifacts.
+never uploaded. Installer binaries are not downloadable CI artifacts. The only
+route that distributes Setup is the tag-triggered release workflow, which attaches
+it to a draft GitHub release after the same phases pass; see
+[releasing](../docs/RELEASING.md).
 
 The job remains limited to 45 minutes. A timestamp from its initial masking step
 gives all required commands a shared 39-minute deadline, reserving six minutes for

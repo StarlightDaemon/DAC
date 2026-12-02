@@ -401,10 +401,10 @@ if ($ignored.Code -ne 0) { throw 'Audit report is not ignored.' }
 if ($Installer) {
     $installerPath=(Resolve-Path -LiteralPath $Installer).Path
     if (-not $installerPath.StartsWith($repository+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($installerPath) -cne 'DAC-Setup-0.1.0-dev-windows-x64.exe') { throw 'Unexpected installer audit identity.' }
+        [IO.Path]::GetFileName($installerPath) -cne 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe') { throw 'Unexpected installer audit identity.' }
     Assert-NoReparse $installerPath $repository
     if ((Get-Item -LiteralPath $installerPath).Length -gt $MaxFileBytes) { throw 'Installer exceeds audit size bound.' }
-    Scan-Bytes ([IO.File]::ReadAllBytes($installerPath)) 'installer' 'DAC-Setup-0.1.0-dev-windows-x64.exe' @('DAC-Setup-0.1.0-dev-windows-x64.exe') $true
+    Scan-Bytes ([IO.File]::ReadAllBytes($installerPath)) 'installer' 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe' @('DAC-Setup-0.1.0-alpha.1-windows-x64.exe') $true
     . (Join-Path $PSScriptRoot 'Package.Common.ps1')
     . (Join-Path $PSScriptRoot 'Installer.Common.ps1')
     $embedded=Read-InstallerEmbeddedContent $installerPath

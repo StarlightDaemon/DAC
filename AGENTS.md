@@ -83,4 +83,4 @@ Stop and report: failing checks you can't fix within the task, conflicts in
 files StarlightDaemon is editing, or anything this section doesn't cover.
 
 ### Publication surface
-Merging to `main` publishes nothing. `.github/workflows/windows-ci.yml` builds, tests and packages on `main` but creates no release. Releases go out by tag and GitHub release only.
+Merging to `main` publishes nothing. `.github/workflows/windows-ci.yml` builds, tests and packages on `main` but creates no release. Releases go out by tag and GitHub release only: pushing a `v*` tag runs `.github/workflows/release.yml`, which creates a draft prerelease that StarlightDaemon reviews and publishes by hand. Pushing a release tag and publishing a draft are both gates. Release steps: `docs/RELEASING.md`.

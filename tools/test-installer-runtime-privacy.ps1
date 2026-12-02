@@ -131,7 +131,7 @@ foreach ($scope in @('worktree','blob','history','commit','package','installer-m
     Scan-Text $run $scope 'decoded-setup-runtime' 'utf16le-strings-offset-0' $false $context
     Check (@($findings | Where-Object rule -CEQ 'private-runtime-identity').Count -eq 1 -and $statistics.reviewedPublicVendorUtf16Occurrences -eq 0) ('scope-'+$scope)
 }
-foreach ($item in @('DAC-Setup-0.1.0-dev-windows-x64.exe','decoded-setup-metadata','DAC.exe')) {
+foreach ($item in @('DAC-Setup-0.1.0-alpha.1-windows-x64.exe','decoded-setup-metadata','DAC.exe')) {
     Reset-Scan
     Scan-Text $run 'installer' $item 'utf16le-strings-offset-0' $false $context
     Check ($findings.Count -eq 1 -and $statistics.reviewedPublicVendorUtf16Occurrences -eq 0) ('item-'+$item)
