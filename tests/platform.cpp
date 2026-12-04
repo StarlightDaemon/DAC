@@ -901,6 +901,10 @@ int wmain(int argc,wchar_t** argv) {
         paths["source-a"]={known};
         matched=ResolveCatalog(monitors,paths,false,&complete);
         Check(!complete&&matched.empty(),"partial OS reads expose no eligible power target");
+        paths["new-source"]={unknown};
+        matched=ResolveCatalog(monitors,paths,true,&complete);
+        Check(!complete&&matched.empty(),"active path missing from the logical monitor snapshot invalidates the catalog");
+        paths.erase("new-source");
         paths.erase("source-b");
         matched=ResolveCatalog(monitors,paths,true,&complete);
         Check(!complete&&matched.empty(),"missing source invalidates even an earlier exact match");

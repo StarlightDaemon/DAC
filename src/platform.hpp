@@ -498,7 +498,8 @@ using CatalogPaths=std::map<std::string,std::vector<CatalogTarget>>;
 
 std::vector<Display> ResolveCatalog(std::vector<Display> list,const CatalogPaths& paths,bool readsComplete,bool* complete) {
     if(complete)*complete=false;
-    if(!readsComplete||paths.contains(""))return {};
+    // These are separate OS snapshots. Require the same set of logical sources in both.
+    if(!readsComplete||paths.size()!=list.size()||paths.contains(""))return {};
     std::map<std::string,unsigned> targetCounts;
     for(const auto& source:paths)
         for(const auto& target:source.second)++targetCounts[target.id];
