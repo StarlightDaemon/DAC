@@ -43,6 +43,18 @@ $null=New-Item -ItemType Junction -Path $junction -Target $installed
 Reject {Get-SafetyFileInventory $junction} 'reparse root rejected'
 Reject {Resolve-SafetyPath (Join-Path $junction 'missing/child')} 'reparse ancestor with missing leaf rejected'
 $canary='PRIVATE_SAFETY_CANARY'
+& {
+    function Get-ScheduledTask {
+        $handler = [pscustomobject]@{ClassId='fixture'; Data=$canary}
+        $command = [pscustomobject]@{Execute='DAC.exe'; Arguments=$canary}
+        [pscustomobject]@{TaskPath='\'; TaskName='Unrelated'; State='Ready'; Actions=@($handler)}
+        [pscustomobject]@{TaskPath='\'; TaskName='Controller'; State='Ready'; Actions=@($handler,$command,$command)}
+    }
+    $tasks = @(Get-SafetyControllerTasks)
+    Check ($tasks.Count -eq 1 -and $tasks[0].TaskName -ceq 'Controller') 'multiple matching actions identify one task and unrelated tasks are skipped'
+    Check (($tasks[0].PSObject.Properties.Name -join ',') -ceq 'TaskPath,TaskName,State' -and
+        !(ConvertTo-Json -InputObject $tasks -Depth 8).Contains($canary)) 'scheduled-task evidence stores only task identity and state'
+}
 $summary=Get-SafetySummary @((New-SafetyFinding unavailable BLOCKED 'Observation unavailable.'))
 $id=Save-SafetyEvidence $summary @{private=$canary;credential=$canary;windowTitle=$canary;monitorId=$canary}
 $public=Get-Content -LiteralPath (Join-Path $PSScriptRoot "../out/private/safety/$id/summary.json") -Raw
@@ -55,7 +67,7 @@ Check (!$report.installationAuthorized -and $report.status -eq 'BLOCKED') 'prefl
 $baseline=Join-Path $fixture 'baseline.json'
 [IO.File]::WriteAllText($baseline,(@{schema=1;identity=@{sid='invalid'};state=@{}} | ConvertTo-Json -Depth 5))
 $post=(& (Join-Path $PSScriptRoot 'safety-verify-installed.ps1') -Installer $Installer -Archive $Archive -Baseline $baseline | Out-String) | ConvertFrom-Json
-Check ($post.status -eq 'FAIL') 'untrusted or incomplete post-install baseline rejects qualification'
+Check (@($post.findings | Where-Object { $_.id -eq 'preservation' -and $_.status -eq 'FAIL' }).Count -eq 1) 'untrusted or incomplete baseline fails the preservation check'
 Check ($before -ceq (Get-SafetyState | ConvertTo-Json -Depth 12 -Compress)) 'post-install verification does not modify state'
 function Get-CimInstance { throw $canary }
 function Get-ScheduledTask { throw $canary }

@@ -103,7 +103,7 @@ Probe alternateStartup {
     foreach ($folder in @([Environment]::GetFolderPath('Startup'),[Environment]::GetFolderPath('CommonStartup'))) {
         $detail.startupFolders += @(Get-SafetyFileInventory $folder)
     }
-    $detail.tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { ($_.Actions.Execute -join '|') -match '(?i)DAC|Windhawk' } | Select-Object TaskPath,TaskName,State,Actions)
+    $detail.tasks = @(Get-SafetyControllerTasks)
     if ($detail.tasks.Count -or $detail.startupFolders.Count) { Finding alternateStartup BLOCKED 'Startup-folder files or matching scheduled tasks require local target review. They are not changed.' }
     else { Finding alternateStartup PASS 'No startup-folder files or normally named DAC/Windhawk task actions observed.' }
 }
