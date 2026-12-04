@@ -32,7 +32,9 @@ Uninstall never removes a Run entry: if DAC references this installed executable
 disable login startup in DAC and exit it first. Foreign portable ownership remains.
 
 This is a lifecycle boundary, not a sandbox against same-user tampering.
-Reparse-point installation paths and lease files are rejected. Directory
+Setup and uninstall check the parent directories and existing files for every
+payload destination, including nested documentation and licenses. They reject
+reparse points in these paths and in the installation lease. Directory
 redirection, elevation overrides and closing/restarting overrides are refused.
 No reboot-delayed replacement is requested.
 

@@ -4,6 +4,25 @@
 # LZMA2 installer. Layout reviewed against jrsoftware/issrc tag is-7_1_0:
 # Shared.Struct, Shared.SetupEntFunc, Compression.Base, Setup.FileExtractor.
 # No installation, registry access, product execution, or third-party downloads.
+function Get-InstallerPayloadInclude([string]$Repository, [string]$PayloadRoot, $Specification) {
+    $lines = @(
+        '#ifdef CheckPayloadPaths'
+        foreach ($file in $Specification.files) {
+            $relative = $file.path.Replace('/', '\')
+            "  if not SafePayloadFile(Directory + '\$relative') then Exit;"
+        }
+        '#else'
+        foreach ($file in $Specification.files) {
+            $source = Resolve-PackageLocalPath $Repository (Join-Path $PayloadRoot $file.path)
+            $directory = [IO.Path]::GetDirectoryName($file.path).Replace('/', '\')
+            $target = if ($directory) { '{app}\' + $directory } else { '{app}' }
+            'Source: "' + $source + '"; DestDir: "' + $target + '"; Flags: ignoreversion'
+        }
+        '#endif'
+    )
+    return ($lines -join "`n") + "`n"
+}
+
 function Get-InstallerSourceIdentity {
     $commit=(& git -C $repository rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $commit -cnotmatch '^[0-9a-f]{40}$') {throw 'Source commit unavailable.'}

@@ -55,14 +55,9 @@ if ((Get-AuthenticodeSignature -LiteralPath $exe).Status -ne 'NotSigned') {throw
 $spec=Get-PackageSpecification
 # Recompute the exact include from verified staged bytes; a changed include/hash
 # pair, wildcard, external file or compiler flag cannot be authorized by a receipt.
-$output=Split-Path $exe -Parent; $lines=@()
-foreach ($file in $spec.files) {
-    $staged=Resolve-PackageLocalPath $repository (Join-Path $output ('input/'+$spec.archiveRoot+'/'+$file.path))
-    $directory=[IO.Path]::GetDirectoryName($file.path).Replace('/','\')
-    $target=if ($directory) {'{app}\'+$directory} else {'{app}'}
-    $lines+='Source: "'+$staged+'"; DestDir: "'+$target+'"; Flags: ignoreversion'
-}
-if ([IO.File]::ReadAllText((Join-Path $output 'payload.iss')) -cne (($lines -join "`n")+"`n")) {throw 'Noncanonical compiler input include.'}
+$output=Split-Path $exe -Parent
+$payload=Join-Path $output ('input/'+$spec.archiveRoot)
+if ([IO.File]::ReadAllText((Join-Path $output 'payload.iss')) -cne (Get-InstallerPayloadInclude $repository $payload $spec)) {throw 'Noncanonical compiler input include.'}
 $embedded=Read-InstallerEmbeddedContent $exe
 if (-not $embedded.complete -or $embedded.payloads.Count -ne 28) {throw 'Embedded payload verification incomplete.'}
 $destinations=@($embedded.payloads.destination | Sort-Object)

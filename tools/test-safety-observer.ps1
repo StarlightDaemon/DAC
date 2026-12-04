@@ -17,25 +17,7 @@ if (!$Worker) {
 }
 $Fixture=Resolve-SafetyPath $Fixture
 if (!$Fixture.StartsWith((Join-Path $root 'out/private/safety-observer/'),[StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture location rejected.' }
-Add-Type -TypeDefinition @'
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public static class DacObserverFixture {
- [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
- [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
- [DllImport("kernel32.dll",SetLastError=true)] static extern bool IsProcessInJob(IntPtr process,IntPtr job,out bool member);
- [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
- [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool GetUserObjectInformation(IntPtr handle,int index,StringBuilder value,int size,out int needed);
- public static bool Isolated() {
-  var name=new StringBuilder(512);int needed;bool member;
-  return IsProcessInJob(GetCurrentProcess(),IntPtr.Zero,out member)&&member&&
-   GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()),2,name,1024,out needed)&&
-   name.ToString().StartsWith("DAC-Isolated-Test-",StringComparison.Ordinal);
- }
-}
-'@
-if (![DacObserverFixture]::Isolated()) { throw 'Requires the existing contained private-desktop runner.' }
+& (Join-Path $PSScriptRoot 'Assert-PrivateTestDesktop.ps1')
 if (@(Get-CimInstance Win32_Process -Filter "Name = 'DAC.exe'" -OperationTimeoutSec 10).Count) { throw 'Existing DAC candidate; fixture will not compete.' }
 $before=Get-SafetyState | ConvertTo-Json -Depth 12 -Compress
 $exe=Join-Path $Fixture 'DAC-0.1.0-dev-windows-x64/DAC.exe'
