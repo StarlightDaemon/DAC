@@ -96,6 +96,21 @@ function Get-SafetyRegistry([string]$Path) {
     $values
 }
 
+function Get-SafetyControllerTasks {
+    foreach ($task in Get-ScheduledTask -ErrorAction Stop) {
+        foreach ($action in $task.Actions) {
+            # COM-handler and other non-executable actions have no Execute property.
+            $executable = $action.PSObject.Properties['Execute']
+            if ($executable -and $executable.Value -match 'DAC|Windhawk') {
+                # The operator can locate the task by name and path. Action arguments
+                # and the contents of companion actions do not belong in evidence.
+                [pscustomobject]@{TaskPath=$task.TaskPath; TaskName=$task.TaskName; State=[string]$task.State}
+                break
+            }
+        }
+    }
+}
+
 function Get-SafetyState {
     $settings = Join-Path $env:LOCALAPPDATA 'DAC'
     $target = Join-Path $env:LOCALAPPDATA 'Programs/DAC'

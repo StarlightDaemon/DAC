@@ -57,6 +57,7 @@ creates a fresh `out/private/safety/<GUID>/private.json` and `summary.json`, wit
 overwriting previous runs. The public result reports the GUID only. Private data
 includes machine/account/SID/session, PnP topology/adapter associations, driver
 versions, process paths/owners, settings file hashes and relevant registry values.
+For matching scheduled tasks, the capture records only the task folder, name and state.
 No monitor serial-number query, process command-line, window-title, key-content,
 password or network-credential collection is performed. Settings file names may
 themselves be sensitive; their contents are not copied. Evidence is ignored, not
