@@ -488,12 +488,40 @@ BOOL CALLBACK EnumMonitor(HMONITOR m,HDC,LPRECT r,LPARAM data) {
     Display d; d.handle=m; d.rect=*r; d.alias=Utf8(info.szDevice); d.label=info.szDevice;
     list->push_back(d); return TRUE;
 }
+struct CatalogTarget {
+    std::string id;
+    std::wstring label;
+    int technology,rotation;
+    bool available;
+};
+using CatalogPaths=std::map<std::string,std::vector<CatalogTarget>>;
+
+std::vector<Display> ResolveCatalog(std::vector<Display> list,const CatalogPaths& paths,bool readsComplete,bool* complete) {
+    if(complete)*complete=false;
+    // These are separate OS snapshots. Require the same set of logical sources in both.
+    if(!readsComplete||paths.size()!=list.size()||paths.contains(""))return {};
+    std::map<std::string,unsigned> targetCounts;
+    for(const auto& source:paths)
+        for(const auto& target:source.second)++targetCounts[target.id];
+    std::set<std::string> sources;
+    for(auto& display:list) {
+        const auto source=paths.find(display.alias);
+        if(source==paths.end()||!sources.insert(display.alias).second)return {};
+        const auto& targets=source->second;
+        if(targets.size()==1&&!targets.front().id.empty()&&targetCounts.at(targets.front().id)==1) {
+            const auto& target=targets.front();
+            display.id=target.id;display.label+=L" — "+target.label;display.identified=true;
+            display.technology=target.technology;display.rotation=target.rotation;display.targetAvailable=target.available;
+        } else {
+            display.id="unidentified:"+display.alias;display.label+=L" (unidentified or cloned; disabled)";
+        }
+    }
+    if(complete)*complete=true;
+    return list;
+}
 std::vector<Display> Catalog(bool* complete=nullptr) {
     std::vector<Display> list;bool enumerated=!!EnumDisplayMonitors(nullptr,nullptr,EnumMonitor,reinterpret_cast<LPARAM>(&list)),configured=false;
-    // One logical source with multiple physical targets is a clone group. It is
-    // deliberately disabled: independent physical presentation is impossible.
-    std::map<std::string,std::vector<std::pair<std::string,std::wstring>>> identities;
-    std::map<std::string,std::pair<int,int>> connections;std::set<std::string> available;
+    CatalogPaths targets;
     for(int retry=0;retry<3;++retry) {
         UINT32 pc=0,mc=0; if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&pc,&mc)!=ERROR_SUCCESS||pc>256||mc>1024) break;
         std::vector<DISPLAYCONFIG_PATH_INFO> paths(pc); std::vector<DISPLAYCONFIG_MODE_INFO> modes(mc);
@@ -508,20 +536,13 @@ std::vector<Display> Catalog(bool* complete=nullptr) {
 #ifdef DAC_HARNESS
             if(catalogDeviceInfoFail)read=false;
 #endif
-            if(!read){configured=false;continue;}auto alias=Utf8(source.viewGdiDeviceName);identities.try_emplace(alias);
-            if(target.monitorDevicePath[0]){
-                auto id=Canonical(Utf8(target.monitorDevicePath));identities[alias].push_back({id,target.monitorFriendlyDeviceName});
-                connections[id]={static_cast<int>(p.targetInfo.outputTechnology),static_cast<int>(p.targetInfo.rotation)};if(p.targetInfo.targetAvailable)available.insert(id);}
+            if(!read){configured=false;continue;}
+            // A path without a device identity still counts toward its source's clone group.
+            targets[Utf8(source.viewGdiDeviceName)].push_back({Canonical(Utf8(target.monitorDevicePath)),target.monitorFriendlyDeviceName,
+                static_cast<int>(p.targetInfo.outputTechnology),static_cast<int>(p.targetInfo.rotation),p.targetInfo.targetAvailable!=FALSE});
         } break;
     }
-    std::map<std::string,int> count;
-    for(auto& [alias,ids]:identities) { (void)alias; for(auto& [id,label]:ids) { (void)label; ++count[id]; } }
-    for(auto& d:list) {
-        if(!identities.contains(d.alias))configured=false;
-        auto& ids=identities[d.alias];
-        if(ids.size()==1&&count[ids[0].first]==1) { d.id=ids[0].first; d.label+=L" — "+ids[0].second; d.identified=true;d.technology=connections[d.id].first;d.rotation=connections[d.id].second;d.targetAvailable=available.contains(d.id); }
-        else { d.id="unidentified:"+d.alias; d.label+=L" (unidentified or cloned; disabled)"; }
-    } if(complete)*complete=enumerated&&configured;return list;
+    return ResolveCatalog(std::move(list),targets,enumerated&&configured,complete);
 }
 #include "display-snapshot.hpp"
 
@@ -551,7 +572,9 @@ int PowerChild(const std::string& id,bool wake,const std::string& token) {
     if(!ReadFileText(markerPath,marker,code)||!PowerTicket(marker,id,token,wake))return 10;
     if(!wake&&WaitForSingleObject(cancelled,0)!=WAIT_TIMEOUT)return 10;
     if(!wake) {Config c;if(!ReadFileText(configPath,text,code)||!Parse(text,c,error)||!c.monitors.contains(id)||!c.monitors[id].hardware)return 10;}
-    auto list=Catalog();auto found=std::find_if(list.begin(),list.end(),[&](const Display& d){return d.identified&&d.id==id;});
+    bool complete=false;auto list=Catalog(&complete);
+    if(!complete)return 10;
+    auto found=std::find_if(list.begin(),list.end(),[&](const Display& d){return d.identified&&d.id==id;});
     if(found==list.end())return 10;
     DWORD count=0;if(!GetNumberOfPhysicalMonitorsFromHMONITOR(found->handle,&count)||count!=1)return 11;
     PHYSICAL_MONITOR physical{};if(!GetPhysicalMonitorsFromHMONITOR(found->handle,1,&physical))return 11;
@@ -1064,7 +1087,11 @@ void Reconcile() {
 void Reset(ResetCause cause=ResetCause::Other) {Count(wakeTiming.resets[static_cast<size_t>(cause)]); controller.Reset(GetTickCount64()); StopRuns(); nextPoll=0; }
 void RefreshTopology() {
     // Startup only. Subsequent discovery runs on the bounded rescan worker.
-    bool complete=false;auto next=Catalog(&complete);if(!complete){displaySnapshot.report=L"OS display enumeration unavailable";return;}
+    bool complete=false;auto next=Catalog(&complete);
+    if(!complete){
+        topologyPending=true;displaySnapshot.stale=true;displaySnapshot.report=L"OS display enumeration unavailable; retry pending";
+        return;
+    }
     ++topologyEpoch;Reset(ResetCause::Topology); displays=std::move(next); std::vector<std::string> ids;
     for(auto& d:displays) ids.push_back(d.id);
     controller.unidentified.clear();for(auto& d:displays)if(!d.identified)controller.unidentified.insert(d.id);controller.Topology(ids,GetTickCount64());InvalidateMedia();InvalidateFaults();topologyPending=false;

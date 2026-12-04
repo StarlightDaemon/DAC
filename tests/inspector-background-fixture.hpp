@@ -22,9 +22,12 @@ LRESULT InspectorCachedFixture() {
     auto retainedCatalog=displaySnapshot.catalog;result.success=false;Check(!AcceptDisplayScan(result)&&displaySnapshot.stale&&displaySnapshot.catalog==retainedCatalog&&topologyEpoch==generation,"failed rescan retains previous immutable retainedCatalog visibly stale");
     bool complete=true;catalogMonitorInfoFail=true;Catalog(&complete);catalogMonitorInfoFail=false;Check(!complete,"per-monitor OS read failure cannot publish an incomplete authoritative topology");
     catalogDeviceInfoFail=true;Catalog(&complete);catalogDeviceInfoFail=false;Check(!complete,"per-path OS identity failure cannot publish an unidentified replacement topology");
+    catalogMonitorInfoFail=true;RefreshTopology();catalogMonitorInfoFail=false;
+    Check(topologyPending&&displaySnapshot.stale&&displaySnapshot.catalog==retainedCatalog&&topologyEpoch==generation,
+        "failed startup enumeration schedules a retry and retains the previous catalog");
     result.success=true;--result.configuration;Check(!AcceptDisplayScan(result)&&displaySnapshot.catalog==retainedCatalog,"configuration epoch rejects stale OS result");result.configuration=configurationEpoch;--result.topology;Check(!AcceptDisplayScan(result),"topology epoch rejects stale OS result");result.topology=topologyEpoch;
     unloading=true;Check(!AcceptDisplayScan(result)&&!RequestDisplayScan(),"shutdown rejects result and rescan requests");unloading=false;
-    result.catalog[0].rect.right+=20;Check(AcceptDisplayScan(result)&&topologyEpoch==generation+1&&faultEpoch==faultGeneration+1&&!controller.Any(),"actual topology change applies established owner invalidation and recovery boundary");
+    result.catalog[0].rect.right+=20;Check(AcceptDisplayScan(result)&&!topologyPending&&topologyEpoch==generation+1&&faultEpoch==faultGeneration+1&&!controller.Any(),"actual topology change clears the retry and applies established owner invalidation and recovery boundary");
     Check(CachedFault("A")&&resettingFaults.contains("A"),"OS rescan never deletes quarantine or pending recovery ownership");
     displaySnapshot.sampled=1;InspectorRefresh();Check(ControlText(inspector,InspectorStatus).find(L"stale / unknown")!=std::wstring::npos,"old sample explicitly shown stale");
     for(int dpi:{144,192,96}){RECT bounds{0,0,MulDiv(850,dpi,96),MulDiv(800,dpi,96)};SendMessageW(inspector,WM_DPICHANGED,MAKEWPARAM(dpi,dpi),reinterpret_cast<LPARAM>(&bounds));Check(inspector==window&&detail==GetDlgItem(inspector,InspectorDetail)&&inspectorLayout.dpi==dpi,"inspector DPI transitions retain native detail and owner");}
