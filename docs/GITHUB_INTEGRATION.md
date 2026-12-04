@@ -2,14 +2,15 @@
 
 1. The sanitized standalone implementation, feature parity, security findings,
    package checksums and local validation are documented in [VERIFICATION](VERIFICATION.md).
-2. The authorized `feature/standalone-publication` branch is published at
-   `https://github.com/StarlightDaemon/DAC.git`; [draft PR #1](https://github.com/StarlightDaemon/DAC/pull/1)
-   targets `main`. No legacy repository history was merged.
+2. The standalone publication branch merged into `main` in
+   [PR #1](https://github.com/StarlightDaemon/DAC/pull/1). The predecessor
+   repository retains its independent history.
 3. Validation-only Windows x64 CI was implemented and passed on both the
    [branch push](https://github.com/StarlightDaemon/DAC/actions/runs/37877951396)
    and [PR synthetic merge](https://github.com/StarlightDaemon/DAC/actions/runs/37877951558).
    Source provenance and Fujin consumer-ledger registration remain separate.
-4. With separate review/merge authority, decide whether to merge PR #1 into DAC `main`.
+4. Development packages are available from successful `main` runs. The
+   download and checksum verification below was completed for `dda45e4`.
 5. Qualify the candidate on an operator-approved isolated visible Windows 11 x64
    desktop: per-monitor wake, all-covered recovery, DPI, HDR, media, controller,
    trusted saver visuals, real tray/shell/startup, and session transitions.
@@ -206,10 +207,11 @@ transitions on all three physical monitors remain qualification work. Physical
 DDC, live startup registration and real saver execution need their existing
 separate authorization and recovery arrangements.
 
-The distribution workflow must be reviewed and merged under separate authority
-before the first main-push artifact can exist. Its first actual download and
-post-download integrity verification remain acceptance gates; this documentation
-does not claim that an artifact has already been uploaded.
+The [main run for `dda45e4`](https://github.com/StarlightDaemon/DAC/actions/runs/46873993603)
+uploaded the alpha.1 development artifact. On December 3, 2026, a download check
+verified the inner ZIP against its adjacent receipt and the contained `DAC.exe`
+against its entry in `SHA256SUMS.txt`. The ZIP contained 28 entries. Both
+checks read file bytes without launching the executable.
 
 ### Acceptance and remaining prerequisites
 

@@ -140,6 +140,6 @@ Those suites predate the three feature test groups; CI now requires all 30 tests
 These automated results do not qualify visible desktops or physical monitors.
 Required-check/branch-protection configuration remains a separate decision.
 
-Distribution decisions still pending: Authenticode signing, public prerelease
-naming and publication, Fujin consumer-ledger registration, and broader OS/
+The first prerelease is named `0.1.0-alpha.1`. Open distribution decisions include
+Authenticode signing, publication, Fujin consumer-ledger registration, and broader OS/
 architecture support. No `1.0.0` claim is made.

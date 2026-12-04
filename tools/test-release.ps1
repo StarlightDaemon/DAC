@@ -32,7 +32,7 @@ function New-Fixture([string]$Name, [switch]$TamperReceipt, [switch]$OmitArchive
         [IO.File]::WriteAllText($path + '.sha256', $digest + '  ' + $file.name + "`n", $utf8)
     }
     if (-not $PSBoundParameters.ContainsKey('ChangelogText')) {
-        $ChangelogText = "# Changelog`n`n## $version — fixture`n`n- Fixture entry.`n`n## 0.0.1 — older`n`n- Older entry.`n"
+        $ChangelogText = "# Changelog`n`n## $version — 2024-02-29`n`n- Fixture entry.`n`n## 0.0.1 — older`n`n- Older entry.`n"
     }
     $changelog = Join-Path $base 'CHANGELOG.md'
     [IO.File]::WriteAllText($changelog, $ChangelogText, $utf8)
@@ -62,6 +62,7 @@ try {
     foreach ($name in @($setupName, $zipName)) {
         $digest = (Get-FileHash -LiteralPath (Join-Path $assets $name) -Algorithm SHA256).Hash.ToLowerInvariant()
         Assert-Release ($sums.Contains($digest + '  ' + $name + "`n")) ('SHA256SUMS.txt is missing ' + $name)
+        Assert-Release ([IO.File]::ReadAllText((Join-Path $assets ($name + '.sha256'))) -ceq ($digest + '  ' + $name + "`n")) ('Wrong staged receipt for ' + $name)
     }
     $notes = [IO.File]::ReadAllText((Join-Path $good.output 'release-notes.md'))
     Assert-Release ($notes.StartsWith("- Fixture entry.`n") -and -not $notes.Contains('Older entry')) 'notes do not hold exactly the version section'
@@ -73,7 +74,21 @@ try {
     Assert-Release ((Invoke-Stage (New-Fixture 'tampered' -TamperReceipt) $tag) -ne 0) 'a tampered checksum receipt was accepted'
     Assert-Release ((Invoke-Stage (New-Fixture 'missing' -OmitArchive) $tag) -ne 0) 'a missing archive was accepted'
     Assert-Release ((Invoke-Stage (New-Fixture 'no-section' -ChangelogText "# Changelog`n`n## 0.0.1`n`n- Older.`n") $tag) -ne 0) 'a missing CHANGELOG section was accepted'
-    Assert-Release ((Invoke-Stage (New-Fixture 'empty-section' -ChangelogText "# Changelog`n`n## $version`n`n## 0.0.1`n`n- Older.`n") $tag) -ne 0) 'an empty CHANGELOG section was accepted'
+    $heading = "## $version — 2024-02-29"
+    $invalidSections = [ordered]@{
+        'unreleased' = "## $version — unreleased`n- Entry."
+        'impossible-date' = "## $version — 2025-02-29`n- Entry."
+        'adjacent-heading' = "$heading`n## 0.0.1`n- Older."
+        'empty-at-eof' = $heading
+        'blank-section' = "$heading`n  `n## 0.0.1`n- Older."
+        'duplicate-version' = "$heading`n- One.`n$heading`n- Two."
+    }
+    foreach ($case in $invalidSections.GetEnumerator()) {
+        $bad = New-Fixture $case.Key -ChangelogText $case.Value
+        Assert-Release ((Invoke-Stage $bad $tag) -ne 0) ('invalid section accepted: ' + $case.Key)
+        Assert-Release (-not (Test-Path -LiteralPath $bad.output)) ('invalid stage left behind: ' + $case.Key)
+    }
+    Assert-Release ((Invoke-Stage (New-Fixture 'final-section' -ChangelogText "$heading`n- Entry.") $tag) -eq 0) 'a final section without a trailing newline was rejected'
 } finally {
     if (Test-Path -LiteralPath $private) { Remove-Item -LiteralPath $private -Recurse -Force }
 }

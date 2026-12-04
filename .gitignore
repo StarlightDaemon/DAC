@@ -8,6 +8,14 @@
 /.cache/
 /.codex/
 /.agents/
+/audit-reports/
+/.audits/
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.pem
 *.user
 *.log
 *.xml

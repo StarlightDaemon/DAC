@@ -27,19 +27,16 @@ if ($FixtureRoot) {
 [void][IO.Directory]::CreateDirectory($output)
 $stage=Join-Path $output 'input'
 [IO.Compression.ZipFile]::ExtractToDirectory($archivePath,$stage)
-$payload=Join-Path $stage (Get-PackageSpecification).archiveRoot
+$spec=Get-PackageSpecification
+$payload=Join-Path $stage $spec.archiveRoot
 $include=Join-Path $output 'payload.iss'
-$lines=@()
 $files=@()
-foreach ($file in (Get-PackageSpecification).files) {
+foreach ($file in $spec.files) {
     $source=Resolve-PackageLocalPath $repository (Join-Path $payload $file.path)
-    $directory=[IO.Path]::GetDirectoryName($file.path).Replace('/','\')
-    $target=if ($directory) { '{app}\'+$directory } else { '{app}' }
-    $lines+='Source: "'+$source+'"; DestDir: "'+$target+'"; Flags: ignoreversion'
     $files+= [ordered]@{path=$file.path;sha256=(Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant();bytes=(Get-Item -LiteralPath $source).Length}
 }
 $utf8=[Text.UTF8Encoding]::new($false)
-[IO.File]::WriteAllText($include,($lines -join "`n")+"`n",$utf8)
+[IO.File]::WriteAllText($include,(Get-InstallerPayloadInclude $repository $payload $spec),$utf8)
 $template=Join-Path $repository 'installer/DAC.iss'
 $arguments=@('--no-ide-signtools','--no-signing',('--define=PayloadInclude='+$include),('--define=OutputPath='+$output))
 if ($FixtureRoot) { $arguments+=@(('--define=FixtureRoot='+$FixtureRoot),('--define=FixtureId='+$FixtureId)) }
