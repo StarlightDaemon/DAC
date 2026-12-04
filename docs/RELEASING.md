@@ -31,7 +31,8 @@ build and is re-pinned only by its own procedure.
 
 1. On an agent branch, set the date in the version's `CHANGELOG.md` heading
    (`## 0.1.0-alpha.1 — YYYY-MM-DD`). The section body becomes the release notes;
-   the workflow refuses a tag with no section or an empty one.
+   staging requires exactly one section for the version, a valid calendar date
+   and a nonempty body.
 2. Merge to `main` through a pull request whose `Windows x64 validation` passes.
 3. With the owner's approval, tag the merge commit and push the tag:
 
