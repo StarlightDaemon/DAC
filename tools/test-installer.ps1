@@ -72,8 +72,9 @@ if (-not $Worker) {
     exit 0
 }
 if ($FixtureId -cnotmatch '^[0-9a-f]{32}$') {throw 'Missing fixture registry identity.'}
+& (Join-Path $PSScriptRoot 'Assert-PrivateTestDesktop.ps1')
 $FixtureRoot=Resolve-PackageLocalPath $repository $FixtureRoot
-if (-not $FixtureRoot.StartsWith((Join-Path $repository 'out/private/installer')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {throw 'Invalid private fixture root.'}
+if ($FixtureRoot -ine (Join-Path $repository ('out/private/installer/'+$FixtureId))) {throw 'Invalid private fixture root.'}
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;

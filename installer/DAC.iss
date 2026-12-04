@@ -97,7 +97,7 @@ begin
   Result := RemoveBackslashUnlessRoot(ExpandConstant('{#TargetDir}'));
 end;
 function SafeDirectory(Path: String): Boolean;
-var Attributes: Cardinal; Current: String;
+var Attributes, ErrorCode: Cardinal; Current: String;
 begin
   Result := False;
   if (Length(Path) < 4) or (Copy(Path, 2, 2) <> ':\') or
@@ -108,9 +108,33 @@ begin
     Attributes := DacAttributes(Current);
     if Attributes <> $FFFFFFFF then begin
       if (Attributes and $400 <> 0) or (Attributes and $10 = 0) then Exit;
+    end else begin
+      ErrorCode := DLLGetLastError;
+      if (ErrorCode <> 2) and (ErrorCode <> 3) then Exit;
     end;
     Current := ExtractFileDir(Current);
   end;
+  Result := True;
+end;
+function SafePayloadFile(Path: String): Boolean;
+var Attributes, ErrorCode: Cardinal;
+begin
+  Result := False;
+  if not SafeDirectory(ExtractFileDir(Path)) then Exit;
+  Attributes := DacAttributes(Path);
+  if Attributes = $FFFFFFFF then begin
+    { New files are expected on first install. Other lookup failures must stop it. }
+    ErrorCode := DLLGetLastError;
+    Result := (ErrorCode = 2) or (ErrorCode = 3);
+  end else
+    Result := (Attributes and $410) = 0;
+end;
+function SafePayloadPaths(Directory: String): Boolean;
+begin
+  Result := False;
+#define CheckPayloadPaths
+#include PayloadInclude
+#undef CheckPayloadPaths
   Result := True;
 end;
 function AcquireMaintenance(Installing: Boolean): Boolean;
@@ -118,7 +142,7 @@ var Directory, Sidecar, Previous: String; Probe: NativeInt; Attributes: Cardinal
 begin
   Result := False;
   Directory := TargetDirectory;
-  if not SafeDirectory(Directory) then Exit;
+  if not SafePayloadPaths(Directory) then Exit;
   Sidecar := Directory + '\.dac-lifecycle.lock';
   if FileExists(Directory + '\DAC.exe') then begin
     { Never adopt or overwrite an existing portable/unmanaged executable. }
@@ -171,7 +195,9 @@ begin
   Result := '';
   NeedsRestart := False;
   if CompareText(RemoveBackslashUnlessRoot(WizardDirValue), TargetDirectory) <> 0 then
-    Result := 'DAC requires its fixed current-user installation directory.';
+    Result := 'DAC requires its fixed current-user installation directory.'
+  else if not SafePayloadPaths(TargetDirectory) then
+    Result := 'A DAC payload destination is inaccessible or redirected.';
 end;
 function InstalledStartupExists: Boolean;
 var Command, Prefix: String;
