@@ -885,6 +885,25 @@ int wmain(int argc,wchar_t** argv) {
         Check(!ReadFileText(L"C:\\missing-dac-file.ini",data,error),"missing read fails");
         puts("PLATFORM storage PASS: Unicode, >260 chars, replacement denied, original intact, invalid/missing paths");
     } else if(argc>1&&wcscmp(argv[1],L"--catalog")==0) {
+        const std::vector<Display> monitors={{"","source-a",L"A"},{"","source-b",L"B"}};
+        const CatalogTarget known{"target-a",L"Known",1,2,true},peer{"target-b",L"Peer",3,4,true},unknown{"",L"",0,0,false};
+        CatalogPaths paths={{"source-a",{known,unknown}},{"source-b",{peer}}};
+        bool complete=false;
+        auto matched=ResolveCatalog(monitors,paths,true,&complete);
+        Check(complete&&matched.size()==2&&!matched[0].identified&&matched[1].identified&&matched[1].id==peer.id,
+            "clone with an unnamed path is disabled while the independent target stays eligible");
+        paths["source-a"]={unknown};
+        matched=ResolveCatalog(monitors,paths,true,&complete);
+        Check(complete&&matched.size()==2&&!matched[0].identified,"single unnamed target stays disabled");
+        paths["source-a"]={peer};
+        matched=ResolveCatalog(monitors,paths,true,&complete);
+        Check(complete&&matched.size()==2&&!matched[0].identified&&!matched[1].identified,"repeated target identity disables both sources");
+        paths["source-a"]={known};
+        matched=ResolveCatalog(monitors,paths,false,&complete);
+        Check(!complete&&matched.empty(),"partial OS reads expose no eligible power target");
+        paths.erase("source-b");
+        matched=ResolveCatalog(monitors,paths,true,&complete);
+        Check(!complete&&matched.empty(),"missing source invalidates even an earlier exact match");
         BOOL wow64=FALSE;Check(IsWow64Process(GetCurrentProcess(),&wow64),"query test host architecture");
         for(int i=0;i<6;++i) if(Available(i)) {
             DWORD binary=0;Check(GetBinaryTypeW(SaverPath(i).c_str(),&binary),"installed saver PE type");
