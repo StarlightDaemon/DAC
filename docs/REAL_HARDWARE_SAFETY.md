@@ -15,6 +15,9 @@ or exercising physical DDC/CI still applies to automated work.
 
 ## Architecture and acceptance boundary
 
+The following table and Stage 1 approval apply to the pinned `0fde83d` build.
+The newer guided installer offers a first launch and needs its own reviewed pin.
+
 | Boundary | Existing control (source-derived) | Gap / acceptance rule |
 | --- | --- | --- |
 | Setup -> files/Windows | `installer/DAC.iss`: fixed current-user target, lowest privilege, explicit 28-file payload, no Run section/startup action, optional desktop shortcut off, HKCU uninstall and Start Menu entry | Attended Stage 1 must verify actual integration, token and absence of product launch. Unsigned artifact; never bypass Windows protections. |
@@ -260,7 +263,7 @@ identities. Blank or unknown fields block execution.
 
 First live approval must explicitly say, in substance: “On [confirmed machine],
 as [unelevated console user/session], during [attended window], install only the
-Setup with SHA-256 731ee1dd94cab5fce292e903d88cfcc0cba97812f69bded0cb218245ab402fe1
+Setup with SHA-256 e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951
 into [fixed current-user target], with [demonstrated recovery/preservation plan].
 Collect the local Setup log and read-only post-install evidence. Do not launch
 DAC, enable startup/automation/DDC, change production preferences, or restart.”

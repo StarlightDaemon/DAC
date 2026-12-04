@@ -6,8 +6,8 @@ First public prerelease of standalone DAC, for Windows 11 x64.
 
 - **Installer.** A per-user Setup (no administrator rights) installs to
   `%LOCALAPPDATA%\Programs\DAC` with a Start menu entry and an optional desktop
-  shortcut. It never starts DAC, registers login startup or replaces a portable
-  copy; uninstall keeps your preferences. The portable ZIP is still available.
+  shortcut. On a fresh install, Finish can open Quick setup. Sign-in startup is
+  optional. Setup preserves portable copies and uninstall keeps your preferences.
 - **Display controls.** A tray panel shows each connected display's state, reason
   and countdown, with Start, Stop and temporary keep-awake (5–60 minutes, a custom
   1–1440 minutes, or until a time within 24 hours).

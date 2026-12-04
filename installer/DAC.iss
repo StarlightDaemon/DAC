@@ -8,9 +8,11 @@
 #endif
 #ifdef FixtureRoot
   #define TargetDir FixtureRoot + "\installed"
+  #define ProfileDir FixtureRoot + "\wizard-profile"
   #define OutputName "DAC-Setup-0.1.0-alpha.1-windows-x64-fixture"
 #else
   #define TargetDir "{localappdata}\Programs\DAC"
+  #define ProfileDir "{localappdata}\DAC"
   #define OutputName "DAC-Setup-0.1.0-alpha.1-windows-x64"
 #endif
 #define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{BB5697BB-B07F-4DD9-BD9B-8991BDF19A64}_is1"
@@ -43,6 +45,7 @@ OutputBaseFilename={#OutputName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+InfoBeforeFile=README.txt
 SignedUninstaller=no
 VersionInfoVersion=0.1.0.0
 VersionInfoProductVersion=0.1.0.0
@@ -56,6 +59,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 #include PayloadInclude
+
+[Messages]
+FinishedLabel=Display Activity Controls is installed. You can open DAC anytime from Start. Once running, look for its icon near the clock.
+FinishedLabelNoIcons=Display Activity Controls is installed. Once running, look for its icon near the clock.
+
+[Run]
+Filename: "{app}\DAC.exe"; Parameters: "{code:FirstLaunchParameters}"; Description: "Open DAC and choose display settings"; Flags: postinstall skipifsilent nowait runascurrentuser; Check: OfferFirstLaunch; BeforeInstall: ReleaseMaintenance
 
 [Icons]
 #ifdef FixtureRoot
@@ -92,6 +102,17 @@ begin
 end;
 #endif
 var Maintenance: NativeInt;
+    FreshInstall: Boolean;
+function FirstLaunchParameters(Param: String): String;
+begin
+#ifdef FixtureRoot
+  if not ForceDirectories('{#ProfileDir}') then
+    RaiseException('Cannot create the isolated first-launch profile.');
+  Result := '--config-directory "{#ProfileDir}" --run-for-seconds 8';
+#else
+  Result := '';
+#endif
+end;
 function TargetDirectory: String;
 begin
   Result := RemoveBackslashUnlessRoot(ExpandConstant('{#TargetDir}'));
@@ -185,10 +206,18 @@ begin
   if not RedirectFixtureRegistry then begin Result := False; Exit; end;
 #endif
   Result := ValidPlatform and AcquireMaintenance(True);
+  FreshInstall := Result and not FileExists(TargetDirectory + '\DAC.exe');
   if not Result then SuppressibleMsgBox(
     'Setup requires Windows 11 x64 workstation and an idle managed installation. ' +
     'Exit installed DAC and its helpers yourself, then retry. Existing portable files are never replaced.',
     mbError, MB_OK, IDOK);
+end;
+function OfferFirstLaunch: Boolean;
+begin
+  { Existing profiles may have automatic protection or hardware grants. }
+  Result := FreshInstall and not WizardSilent and not IsAdmin and
+    (DacAttributes(ExpandConstant('{#ProfileDir}')) = $FFFFFFFF) and
+    (DLLGetLastError = 2);
 end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
@@ -234,5 +263,4 @@ procedure DeinitializeUninstall;
 begin
   ReleaseMaintenance;
 end;
-{ No Run, UninstallRun, Registry, InstallDelete or UninstallDelete entries.
-  Preferences and the inert lease sidecar survive uninstall. }
+{ Preferences and the inert lease sidecar survive uninstall. }

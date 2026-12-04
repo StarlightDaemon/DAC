@@ -68,6 +68,8 @@ if (-not $Worker) {
     $pwsh=(Get-Process -Id $PID).Path
     & $runner $pwsh -NoProfile -File $PSCommandPath -Archive $archivePath -BuildDirectory $build -Worker -FixtureRoot $FixtureRoot -FixtureId $FixtureId
     if ($LASTEXITCODE -ne 0) {throw 'Installer private-desktop fixture failed.'}
+    & $runner $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'test-installer-wizard.ps1') -FixtureId $FixtureId
+    if ($LASTEXITCODE -ne 0) {throw 'Interactive first-launch fixture failed.'}
     Get-Content -LiteralPath (Join-Path $FixtureRoot 'results.json') -Raw
     exit 0
 }

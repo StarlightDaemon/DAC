@@ -16,13 +16,30 @@ the predecessor repository or its release artifacts. MIT source was selectively
 ported from verified historical sources; see [source provenance](docs/SOURCE_INVENTORY.md).
 The old Windhawk v0.3.0 release belongs to that separate product line.
 
-## Use
+## Install and get started
 
-Extract the portable package to a directory you control and run `DAC.exe`.
-Automatic protection and hardware power control are off initially. Quick setup
-opens on first run; choose each display's presentation and idle timeout, save,
-then deliberately enable Automatic when ready. Close any earlier display
-controller before enabling DAC. Existing installations are not modified.
+1. On Windows 11 x64, open **DAC-Setup-0.1.0-alpha.1-windows-x64.exe** and
+   choose **Install**. It installs offline for your Windows account. This alpha
+   is unsigned. If Windows policy blocks it, wait for a signed build.
+2. On a fresh install, leave **Open DAC and choose display settings** selected
+   and click **Finish**. To open it later or after an upgrade, search Start for **DAC**.
+3. In **Quick setup**, select a display, check **Enable protection on this display**,
+   and choose its protection style and idle time. Repeat for other displays.
+   Close any earlier display controller. When ready, check **Start protection
+   automatically when idle** and click **Save setup**.
+4. To run DAC after every sign-in, right-click its icon near the clock (it can
+   be under the hidden-icons arrow), open **Settings & setup**, and select
+   **Start DAC when I sign in**. DAC runs as a tray app in your Windows session.
+
+Automatic protection and hardware power control default to off. The emergency
+exit is **Ctrl+Alt+Shift+F12**. To uninstall, turn off sign-in startup, choose
+**Exit DAC** in the tray, then choose **DAC → Uninstall** in Windows **Installed apps**.
+Your settings are kept.
+
+**Portable ZIP users** can extract the archive to a folder they control and
+open `DAC.exe` to reach the same Quick setup.
+
+## Use
 
 - Right-click the tray icon for Quick setup, Advanced settings, profiles,
   display-specific start/stop, pause, snooze, diagnostics, appearance, and exit.
@@ -102,11 +119,9 @@ Implementation, current verification and remaining visible/physical acceptance:
 The [F16/F04/F11 record](docs/INSPECTOR_MAP_BACKGROUND.md) describes the inspector,
 map, running rules, current verification and remaining visible/physical acceptance.
 
-Run at login is optional and off until **Start DAC when I sign in** is checked
-in the tray menu. To remove DAC, uncheck that option, exit DAC, then delete the
-extracted directory. Optionally remove its independent `%LOCALAPPDATA%\DAC`
-preferences after saving any wanted export. Keep the executable in the same place
-while login startup is enabled. No installer, updater, or service is installed.
+For a portable copy, keep the extracted folder in place while sign-in startup
+is enabled. To remove it, turn off sign-in startup, exit DAC and delete the
+extracted directory. Preferences live separately in `%LOCALAPPDATA%\DAC`.
 
 The development workflow does not launch DAC on the operator's input desktop,
 register login startup, modify existing installations, or exercise DDC/CI. Optional
