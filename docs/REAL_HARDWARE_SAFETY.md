@@ -85,32 +85,28 @@ redacted diagnostic exports.
 
 ### Pinned candidate and receipt trust
 
-Setup: `DAC-Setup-0.1.0-dev-windows-x64.exe`, 3,224,312 bytes, SHA-256
-`731ee1dd94cab5fce292e903d88cfcc0cba97812f69bded0cb218245ab402fe1`.
-Source (the commit the candidate was built from, clean tree):
-`afcabcfc34a851dbbf400a98cc390e1fb3845f22`.
-Package SHA-256: `12570df1b5776301a940a938e102d7ee7604ce14a176b597a7939a82ed09bc89`
-(28 entries).
-Product EXE: `54426f8c9e29e8670bcae02760df48a38d86fae43e5ab2b5dd8dfc222ade3f82`.
-Adjacent final-commit `.verification.json` SHA-256:
-`d9902746e4ba1f125ef31858d061a36a081ee93b7240cdee0a36eb797c182c6c`.
+The candidate is the Windows x64 alpha.1 build of
+`0fde83dc10a83b7067d5652404e4a7e030010e39`.
 
-These pins come from a local run of the CI `Release`, `Analyze`, `Package` and
-`Installer` phases on the source commit above. The CI installer phase builds Setup
-twice and requires identical bytes, so this Setup is reproducible from that commit.
-The existing offline verifier already supplies the embedded 28-file/source/compiler
-proof. The workstation tool deliberately checks this fixed candidate and exact
-receipt, then derives every payload hash from the independently pinned ZIP. It does
-not rebuild Setup, provision a compiler or pretend a mutable adjacent receipt alone
-is a trust root. This is integrity checking, not signing, publisher authentication
-or a live revocation-service guarantee. Local receipt evidence does not claim
-comparison with a downloaded hosted binary.
+| File | SHA-256 |
+| --- | --- |
+| `DAC-Setup-0.1.0-alpha.1-windows-x64.exe` (3,226,030 bytes, unsigned) | `e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951` |
+| Setup's adjacent `.verification.json` | `7d7d5b81d396f9ad45abc7fc6660d98e881ffddf693a9f86a655fe4a18fc17bb` |
+| `DAC-0.1.0-alpha.1-windows-x64.zip` (28 entries) | `264285b824c01f0f8091f1afdffb04e73fe7fb3e6076e951852e98f06e5193c7` |
+| `DAC.exe` inside that ZIP | `21facf2ad02eab1f10e50e1b69b4ca0d821ca2d80cbcb7c6b4c55e24a42d6626` |
+
+The ZIP came from the successful [main Windows build](https://github.com/StarlightDaemon/DAC/actions/runs/47281975230).
+Two local builds of Setup used that ZIP, a clean checkout of the same commit and
+the pinned Inno Setup compiler. They produced identical bytes. The offline
+verifier checked both installers' 28 decoded files against the ZIP. The receipt
+digest above identifies the retained first build's receipt. The workstation
+harness checks those exact artifacts before evaluating a machine.
 
 **Re-pinning.** Any change to the product source, package manifest, installer
 script or toolchain produces a different candidate. To qualify a newer build: build
 it from a clean tree with the CI phases above, copy the Setup, its `.sha256` and
 `.verification.json`, and the ZIP and its `.sha256` to a durable local folder, then
-update the `$script:SafetyIdentity` table in `tools/Safety.Common.ps1` (`source`,
+update the `$script:SafetyIdentity` table in `tools/Safety.Common.ps1` (`source`, `setupName`, `archiveRoot`,
 `setup`, `bytes`, `receipt`, `archive`, `executable`, `payloadFiles`), this section,
 and rerun both safety test scripts. Never edit a pin to make a check pass; a
 mismatch means the artifact is not the reviewed candidate.

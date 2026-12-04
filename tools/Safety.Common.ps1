@@ -3,12 +3,14 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:SafetyIdentity = [ordered]@{
-    source = 'afcabcfc34a851dbbf400a98cc390e1fb3845f22'
-    setup = '731ee1dd94cab5fce292e903d88cfcc0cba97812f69bded0cb218245ab402fe1'
-    bytes = 3224312
-    receipt = 'd9902746e4ba1f125ef31858d061a36a081ee93b7240cdee0a36eb797c182c6c'
-    archive = '12570df1b5776301a940a938e102d7ee7604ce14a176b597a7939a82ed09bc89'
-    executable = '54426f8c9e29e8670bcae02760df48a38d86fae43e5ab2b5dd8dfc222ade3f82'
+    source = '0fde83dc10a83b7067d5652404e4a7e030010e39'
+    setupName = 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe'
+    archiveRoot = 'DAC-0.1.0-alpha.1-windows-x64'
+    setup = 'e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951'
+    bytes = 3226030
+    receipt = '7d7d5b81d396f9ad45abc7fc6660d98e881ffddf693a9f86a655fe4a18fc17bb'
+    archive = '264285b824c01f0f8091f1afdffb04e73fe7fb3e6076e951852e98f06e5193c7'
+    executable = '21facf2ad02eab1f10e50e1b69b4ca0d821ca2d80cbcb7c6b4c55e24a42d6626'
     payloadFiles = 28
 }
 
@@ -36,7 +38,7 @@ function Get-SafetyDigest([string]$Path) {
 
 function Assert-SafetyArtifact([string]$Installer, [string]$Archive) {
     $path = Resolve-SafetyPath $Installer
-    if ([IO.Path]::GetFileName($path) -cne 'DAC-Setup-0.1.0-dev-windows-x64.exe' -or
+    if ([IO.Path]::GetFileName($path) -cne $script:SafetyIdentity.setupName -or
         (Get-Item -LiteralPath $path).Length -ne $script:SafetyIdentity.bytes -or
         (Get-SafetyDigest $path) -cne $script:SafetyIdentity.setup) { throw 'ARTIFACT_IDENTITY' }
     if ((Get-SafetyDigest ($path+'.verification.json')) -cne $script:SafetyIdentity.receipt) { throw 'RECEIPT_IDENTITY' }
@@ -57,7 +59,7 @@ function Assert-SafetyArtifact([string]$Installer, [string]$Archive) {
         try {
             if ($zip.Entries.Count -ne $script:SafetyIdentity.payloadFiles) { throw 'ARCHIVE_INVENTORY' }
             foreach ($file in $receipt.files) {
-                $entry = $zip.GetEntry('DAC-0.1.0-dev-windows-x64/'+$file.path)
+                $entry = $zip.GetEntry($script:SafetyIdentity.archiveRoot+'/'+$file.path)
                 if (!$entry -or $entry.Length -ne $file.bytes) { throw 'ARCHIVE_ENTRY' }
                 $stream = $entry.Open()
                 try { $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() }

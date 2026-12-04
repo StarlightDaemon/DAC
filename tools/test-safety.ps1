@@ -11,7 +11,7 @@ $receipt=Assert-SafetyArtifact $Installer $Archive
 Check ($receipt.files.Count -eq $script:SafetyIdentity.payloadFiles) 'canonical artifact and complete package accepted without execution'
 foreach ($path in @('relative.exe','\\server\share\file','C:\file:stream','\\?\C:\file')) { Reject {Resolve-SafetyPath $path} 'nonlocal or ambiguous path rejected' }
 Check (@(Get-SafetyFileInventory (Join-Path $fixture 'missing')).Count -eq 0) 'missing installation is normal'
-$copy=Join-Path $fixture 'DAC-Setup-0.1.0-dev-windows-x64.exe'
+$copy=Join-Path $fixture $script:SafetyIdentity.setupName
 Copy-Item -LiteralPath $Installer -Destination $copy
 foreach ($suffix in @('.verification.json','.sha256')) { Copy-Item -LiteralPath ($Installer+$suffix) -Destination ($copy+$suffix) }
 $bytes=[IO.File]::ReadAllBytes($copy); $bytes[512]=$bytes[512] -bxor 1; [IO.File]::WriteAllBytes($copy,$bytes)
@@ -25,7 +25,7 @@ Reject {Assert-SafetyArtifact $copy $Archive} 'changed checksum receipt rejected
 $badZip=Join-Path $fixture 'bad.zip'; [IO.File]::WriteAllText($badZip,'invalid')
 Reject {Assert-SafetyArtifact $Installer $badZip} 'wrong package rejected'
 $expanded=Join-Path $fixture 'expanded'; [IO.Compression.ZipFile]::ExtractToDirectory($Archive,$expanded)
-$installed=Join-Path $expanded 'DAC-0.1.0-dev-windows-x64'
+$installed=Join-Path $expanded $script:SafetyIdentity.archiveRoot
 [IO.File]::WriteAllBytes((Join-Path $installed '.dac-lifecycle.lock'),[byte[]]@())
 # Synthetic maintenance files establish inventory separation only, not an Inno pass.
 [IO.File]::WriteAllBytes((Join-Path $installed 'unins000.exe'),[byte[]]::new(128))
@@ -34,7 +34,7 @@ Check (@(Assert-SafetyInstalledPayload $receipt $installed).Count -eq 3) 'all pi
 [IO.File]::AppendAllText((Join-Path $installed 'DAC.exe'),'tamper')
 Reject {Assert-SafetyInstalledPayload $receipt $installed} 'installed executable tamper rejected'
 $entry=[IO.Compression.ZipFile]::OpenRead($Archive)
-try { [IO.Compression.ZipFileExtensions]::ExtractToFile($entry.GetEntry('DAC-0.1.0-dev-windows-x64/DAC.exe'),(Join-Path $installed 'DAC.exe'),$true) } finally {$entry.Dispose()}
+try { [IO.Compression.ZipFileExtensions]::ExtractToFile($entry.GetEntry($script:SafetyIdentity.archiveRoot+'/DAC.exe'),(Join-Path $installed 'DAC.exe'),$true) } finally {$entry.Dispose()}
 [IO.File]::WriteAllText((Join-Path $installed 'foreign.txt'),'preserve')
 Reject {Assert-SafetyInstalledPayload $receipt $installed} 'extra file rejected without deletion'
 Check ([IO.File]::ReadAllText((Join-Path $installed 'foreign.txt')) -ceq 'preserve') 'unknown installed file preserved'
