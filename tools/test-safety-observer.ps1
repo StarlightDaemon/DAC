@@ -20,7 +20,7 @@ if (!$Fixture.StartsWith((Join-Path $root 'out/private/safety-observer/'),[Strin
 & (Join-Path $PSScriptRoot 'Assert-PrivateTestDesktop.ps1')
 if (@(Get-CimInstance Win32_Process -Filter "Name = 'DAC.exe'" -OperationTimeoutSec 10).Count) { throw 'Existing DAC candidate; fixture will not compete.' }
 $before=Get-SafetyState | ConvertTo-Json -Depth 12 -Compress
-$exe=Join-Path $Fixture 'DAC-0.1.0-dev-windows-x64/DAC.exe'
+$exe=Join-Path $Fixture $script:SafetyIdentity.archiveRoot 'DAC.exe'
 if ((Get-SafetyDigest $exe) -cne $script:SafetyIdentity.executable) { throw 'Fixture executable rejected.' }
 $profile=Join-Path $Fixture 'profile'; [void][IO.Directory]::CreateDirectory($profile)
 $start=[Diagnostics.ProcessStartInfo]::new($exe)

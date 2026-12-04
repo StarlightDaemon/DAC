@@ -1,4 +1,26 @@
-# DAC-SAFETY-01 local verification
+# DAC safety harness verification
+
+## Current alpha.1 candidate
+
+The harness pins `0fde83dc10a83b7067d5652404e4a7e030010e39`. The
+portable ZIP came from the successful [Windows x64 run on main](https://github.com/StarlightDaemon/DAC/actions/runs/47281975230).
+The [operator runbook](REAL_HARDWARE_SAFETY.md#pinned-candidate-and-receipt-trust)
+lists the exact Setup, receipt, ZIP and executable digests.
+
+| Check | Result |
+| --- | --- |
+| Portable ZIP | All 28 entries matched the allowlist, all 27 internal file checksums matched, and rebuilding the ZIP from its entries reproduced the downloaded bytes. |
+| Shipping installer | A clean checkout of the candidate and the pinned Inno Setup 7.1.0 compiler produced two byte-identical unsigned installers from the hosted ZIP. Both passed shipping verification, including the source receipt and all 28 decoded payloads. The separate offline integrity suite passed 48 checks. |
+| Publication audit | The local audit of source history, worktree, ZIP contents and the shipping installer reported zero findings. |
+| Installer runtime privacy regression | PowerShell 7.6.9 exceeded the suite's two-minute limit locally. On the same installer, PowerShell 7.7.0 passed all 59 checks within the original limit. |
+| Safety fixture | All 35 checks passed against the retained Setup and ZIP. The harness accepted the new candidate and rejected changes to Setup, its receipt, its checksum and the ZIP. A separate check rejected the previous dev installer. |
+| Observer fixture | All four checks passed on the private desktop with a fresh profile. The observer rejected a stale start time and a foreign owner, observed the retained process exit, and confirmed production state was unchanged. |
+
+Both harness suites used the retained candidate files. The observer ran the
+alpha.1 executable for a bounded interval on the private desktop. Installation,
+visible wake and physical monitor power still require separate approval.
+
+## Historical dev candidate
 
 Candidate source: `afcabcfc34a851dbbf400a98cc390e1fb3845f22` (clean tree).
 Execution date: 2026-11-24. These are development receipts, not live installation
@@ -8,7 +30,7 @@ Read [REAL_HARDWARE_SAFETY](REAL_HARDWARE_SAFETY.md) for the trust boundaries,
 tool interfaces, recovery procedure, installation steps, progressive field matrix
 and machine-specific authorization checklist.
 
-## What this change contains
+### What this change contained
 
 Only new files: the runbook and this note, `Safety.Common.ps1` (pinned candidate
 identity, safe local reads, state inventory, 28-file comparison and redacted
@@ -18,10 +40,10 @@ production source, installer, package manifest, existing test inventory or CI
 control changes. The safety tooling is outside the 28-file shipping allowlist.
 
 The tools replace an earlier harness that pinned a pre-rebase 19-file installer.
-They now pin the current candidate (identities in the runbook) and take the
+They pinned the dev candidate recorded above and took the
 payload count from one pinned value instead of repeating it.
 
-## Commands and outcomes
+### Commands and outcomes
 
 | Check | Result and practical limit |
 | --- | --- |
@@ -37,7 +59,7 @@ The CI `Debug` phase and the CI-driver regression (`test-ci.ps1`) were not rerun
 for this change; hosted CI covers them on the pull request. Earlier October results
 for the old candidate are historical and are not carried forward.
 
-## Evidence and remaining gates
+### Evidence and remaining gates
 
 Build outputs and private fixtures stay in ignored folders and are not committed.
 The candidate Setup, ZIP and receipts are kept outside the repository by the
