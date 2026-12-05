@@ -4,8 +4,10 @@ Development candidate: Inno Setup 7.1.0, Windows 11 workstation AMD64 only,
 current-user installation at `%LOCALAPPDATA%\Programs\DAC`, `asInvoker`, offline
 product installation. Stable AppId: `{BB5697BB-B07F-4DD9-BD9B-8991BDF19A64}`.
 There is a Start Menu shortcut, an unchecked optional desktop shortcut and an
-Installed Apps uninstall entry. Setup never runs DAC, registers login startup,
-enables protection or uses DDC. The executable is unsigned; its adjacent SHA-256
+Installed Apps uninstall entry. On a fresh interactive install, Finish opens DAC
+if the user leaves the launch checkbox selected. Silent installs, upgrades,
+elevated sessions and existing user profiles skip this action. Login startup
+and protection are user settings. The executable is unsigned; its adjacent SHA-256
 receipt is an integrity record, not a signing or publication claim.
 
 ## Lifecycle policy
@@ -15,7 +17,8 @@ product files. Every installed invocation, including CLI and power helpers, open
 a shared read handle before processing arguments. The OS retains it until complete
 process teardown, beyond application shutdown and singleton release. Multiple user
 sessions share the same file. Setup and uninstall require an exclusive handle and
-hold it for their entire operation. Installed launches during maintenance exit 5.
+hold it throughout file and integration changes. Setup releases the lease immediately
+before the selected Finish action starts DAC. Installed launches during maintenance exit 5.
 
 Portable ZIPs contain no sidecar. Portable instances retain the existing
 user/session singleton. Setup never sends the shared stop command or terminates
@@ -196,6 +199,9 @@ Checks cover install, payload/tamper rejection, portable refusal, upgrade,
 uninstall/reinstall, shortcut opt-in, late teardown, helpers, concurrent launches
 and maintenance, failure/retry, preserved settings/recovery and startup ownership.
 Live DAC preferences and startup state are compared without modification.
+An additional worker follows the interactive wizard on a new private desktop,
+clicks Install and Finish, and identifies the installed process that owns the
+Quick setup window. The fixture build uses a disposable profile and bounded run.
 Shipping DAC CLI paths and bounded installed/portable hosts run only on the
 private desktop, with fresh profiles and automation/hardware off. Hosts exit on
 their own timers; fixtures never issue the shared stop command. No valid hardware

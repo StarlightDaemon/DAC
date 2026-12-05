@@ -71,7 +71,7 @@ $notes = @(
     ''
     '## Downloads'
     ''
-    ('- **Installer:** `' + $setup.name + '`. Installs for the current user only, without administrator rights, in `%LOCALAPPDATA%\Programs\DAC`. It does not start DAC, register login startup or change existing settings.')
+    ('- **Installer:** Open `' + $setup.name + '` and choose **Install**. On a fresh install, leave **Open DAC and choose display settings** selected and click **Finish**. You can reopen DAC from Start. For sign-in startup, right-click its tray icon and choose **Settings & setup → Start DAC when I sign in**.')
     ('- **Portable:** `' + $zip.name + '`. Extract to a folder you control and run `DAC.exe`.')
     '- **Checksums:** `SHA256SUMS.txt` and one `.sha256` file per download.'
     ''
@@ -79,7 +79,7 @@ $notes = @(
     ''
     '## Unsigned build'
     ''
-    'These files are not code-signed. Windows SmartScreen may warn that the publisher is unknown; choose **More info**, then **Run anyway**, only after checking the checksum. In PowerShell:'
+    'These files are not code-signed. Windows may display an unknown publisher. If your PC requires signed software, wait for a signed build. To verify the download checksum in PowerShell:'
     ''
     '```powershell'
     ('(Get-FileHash .\' + $setup.name + ' -Algorithm SHA256).Hash.ToLower()')
