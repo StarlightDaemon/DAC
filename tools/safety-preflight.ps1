@@ -109,7 +109,7 @@ Probe alternateStartup {
 }
 Finding recovery BLOCKED 'Independent recovery is not automatically verified. Rehearse manual recovery and record external-channel demonstration on the confirmed machine before covered-screen tests.'
 Finding authorization BLOCKED 'This is a read-only dry run. Machine identity and a separate installation-only approval are required; this report grants no execution authority.'
-$detail.expectedEffects = @(([string]$script:SafetyIdentity.payloadFiles + ' pinned product files in current-user Programs/DAC'),'Empty maintenance sidecar and Inno uninstaller EXE/DAT','Current-user Start Menu shortcut and uninstall key','Optional desktop shortcut unchecked','No product launch, login startup, automation or DDC enablement','Existing settings and recovery records preserved')
+$detail.expectedEffects = @(([string]$script:SafetyIdentity.payloadFiles + ' pinned product files in current-user Programs/DAC'),'Empty maintenance sidecar and Inno uninstaller EXE/DAT','Current-user Start Menu shortcut and uninstall key','Optional desktop shortcut unchecked','Finish-page Open DAC box offered (checked) on a fresh interactive install: clear it or run /SILENT','No product launch, login startup, automation or DDC enablement','Existing settings and recovery records preserved')
 $summary = Get-SafetySummary $findings
 $summary.expectedEffects = $detail.expectedEffects
 if ($Capture) { $summary.evidenceId = Save-SafetyEvidence $summary $detail }

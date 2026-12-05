@@ -2,10 +2,33 @@
 
 ## Current alpha.1 candidate
 
-The harness pins `0fde83dc10a83b7067d5652404e4a7e030010e39`. The
+The harness pins the guided 0.1.0-alpha.1 Setup
+`ea418f9f98848bfbb54bdd87fc8b6a909ec6255927fcd81c0bfb6fb48eb96da8`. Its receipt is
+from a clean local build of `998e2f1e7f87ac9a0d279e22fd6b15bbf6f76093`, whose
+product and test sources equal the `v0.1.0-alpha.1` tag. The
+[operator runbook](REAL_HARDWARE_SAFETY.md#pinned-candidate-and-receipt-trust)
+lists the exact Setup, receipt, ZIP and executable digests. Executed 2026-12-05.
+
+| Check | Result |
+| --- | --- |
+| Release assets | The Setup, the ZIP and both `.sha256` files are byte-identical to the `v0.1.0-alpha.1` draft release assets (GitHub's SHA-256 digests). `DAC.exe` is unchanged from the previous pin. |
+| Shipping installer | The CI `Installer` phase on the clean `998e2f1` checkout, with the pinned Inno Setup 7.1.0 compiler and the release ZIP, produced two byte-identical unsigned installers. Both passed shipping verification, including the source receipt, all 28 decoded payloads and their fixed UTC file times. Runtime privacy (59) and integrity (51) regressions passed on PowerShell 7.7.0. |
+| Safety fixture | All 35 checks passed against the retained Setup and ZIP. The harness accepted the new candidate and rejected changes to Setup, its receipt, its checksum and the ZIP. Separately, the previous `0fde83d` Setup and the superseded local release-candidate Setup (`9bd1d772…`) were both rejected as wrong artifacts. |
+| Observer fixture | All four checks passed on the private desktop with a fresh profile, using a test runner built from identical product and test sources. The observer rejected a stale start time and a foreign owner, observed the retained process exit, and confirmed production state was unchanged. |
+| Publication audit | The CI `Audit` phase on this change reported zero findings. |
+
+This Setup offers "Open DAC and choose display settings" on its Finish page for
+a fresh interactive install. Stage 1 clears that box or runs Setup with `/SILENT`
+(see the runbook). Installation, visible wake and physical monitor power still
+require separate approval.
+
+## Previous alpha.1 candidate (superseded 2026-12-05)
+
+The harness pinned `0fde83dc10a83b7067d5652404e4a7e030010e39` (Setup
+`e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951`), the
+alpha.1 build before the guided installer. The
 portable ZIP came from the successful [Windows x64 run on main](https://github.com/StarlightDaemon/DAC/actions/runs/47281975230).
-The [operator runbook](REAL_HARDWARE_SAFETY.md#pinned-candidate-and-receipt-trust)
-lists the exact Setup, receipt, ZIP and executable digests.
+The harness now rejects this Setup.
 
 | Check | Result |
 | --- | --- |

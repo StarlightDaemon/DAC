@@ -15,12 +15,12 @@ or exercising physical DDC/CI still applies to automated work.
 
 ## Architecture and acceptance boundary
 
-The following table and Stage 1 approval apply to the pinned `0fde83d` build.
-The newer guided installer offers a first launch and needs its own reviewed pin.
+The following table and Stage 1 approval apply to the pinned build: the guided
+0.1.0-alpha.1 Setup, byte-identical to the release draft's Setup.
 
 | Boundary | Existing control (source-derived) | Gap / acceptance rule |
 | --- | --- | --- |
-| Setup -> files/Windows | `installer/DAC.iss`: fixed current-user target, lowest privilege, explicit 28-file payload, no Run section/startup action, optional desktop shortcut off, HKCU uninstall and Start Menu entry | Attended Stage 1 must verify actual integration, token and absence of product launch. Unsigned artifact; never bypass Windows protections. |
+| Setup -> files/Windows | `installer/DAC.iss`: fixed current-user target, lowest privilege, explicit 28-file payload, no startup action, optional desktop shortcut off, HKCU uninstall and Start Menu entry. One `[Run]` entry offers "Open DAC and choose display settings" on the Finish page, checked, only for a fresh interactive non-admin install with no existing DAC profile folder; silent installs, upgrades and preserved profiles skip it | Attended Stage 1 must clear that box or run Setup with `/SILENT`, then verify actual integration, token and absence of product launch. Unsigned artifact; never bypass Windows protections. |
 | Setup <-> DAC | `installation-lease.hpp`: every installed invocation holds shared sidecar read lease through OS teardown; Setup/uninstall hold exclusive lease and reject unmanaged/reparse targets | Singleton disappearance is insufficient. No maintenance while any host/helper remains. Lease failure is a stop condition, never a reason to remove the lock file. |
 | DAC -> presentations | `policy.hpp`: automatic and per-monitor hardware opt-in default false; `platform.hpp`: independent target attribution, native hide and bounded redacted counters | Existing settings/profiles may already grant authority. Use a new approved test profile; never assume defaults apply to existing settings. Physical input routing needs observed tests. |
 | DAC -> emergency | `SafetyMain`: separate thread registers Ctrl+Alt+Shift+F12; failure aborts initialization; hotkey sets stop, hides owned windows and ends owned jobs | Registration is not a demonstrated physical key path. Harness simulates safety registration; Stage 2 must demonstrate the real chord before covering displays. |
@@ -88,19 +88,24 @@ redacted diagnostic exports.
 
 ### Pinned candidate and receipt trust
 
-The candidate is the Windows x64 alpha.1 build of
-`0fde83dc10a83b7067d5652404e4a7e030010e39`.
+The candidate is the Windows x64 0.1.0-alpha.1 guided Setup. Its pinned receipt is
+from a clean local build of `998e2f1e7f87ac9a0d279e22fd6b15bbf6f76093`, whose
+product source equals the `v0.1.0-alpha.1` tag (`054af33`) plus the installer
+time-zone fix. The Setup, ZIP and both `.sha256` files are byte-identical to the
+`v0.1.0-alpha.1` draft release assets built by the Release workflow.
 
 | File | SHA-256 |
 | --- | --- |
-| `DAC-Setup-0.1.0-alpha.1-windows-x64.exe` (3,226,030 bytes, unsigned) | `e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951` |
-| Setup's adjacent `.verification.json` | `7d7d5b81d396f9ad45abc7fc6660d98e881ffddf693a9f86a655fe4a18fc17bb` |
-| `DAC-0.1.0-alpha.1-windows-x64.zip` (28 entries) | `264285b824c01f0f8091f1afdffb04e73fe7fb3e6076e951852e98f06e5193c7` |
+| `DAC-Setup-0.1.0-alpha.1-windows-x64.exe` (3,227,288 bytes, unsigned) | `ea418f9f98848bfbb54bdd87fc8b6a909ec6255927fcd81c0bfb6fb48eb96da8` |
+| Setup's adjacent `.verification.json` | `0a46bdf8571686434efb1f3f065f34fdc7e26bd124156917aabbd0eef324fa02` |
+| `DAC-0.1.0-alpha.1-windows-x64.zip` (28 entries) | `cced0241a89708f3311f0425e08374aad6684e1b2d6af7cfc88fc72db19c5f00` |
 | `DAC.exe` inside that ZIP | `21facf2ad02eab1f10e50e1b69b4ca0d821ca2d80cbcb7c6b4c55e24a42d6626` |
 
-The ZIP came from the successful [main Windows build](https://github.com/StarlightDaemon/DAC/actions/runs/47281975230).
-Two local builds of Setup used that ZIP, a clean checkout of the same commit and
-the pinned Inno Setup compiler. They produced identical bytes. The offline
+The ZIP matches the release draft's ZIP and the local release-candidate build.
+Two local builds of Setup used that ZIP, a clean checkout of `998e2f1` and the
+pinned Inno Setup compiler. They produced identical bytes, equal to the release
+draft's Setup (Setup stores fixed UTC file times, so the build host's time zone
+doesn't matter). The offline
 verifier checked both installers' 28 decoded files against the ZIP. The receipt
 digest above identifies the retained first build's receipt. The workstation
 harness checks those exact artifacts before evaluating a machine.
@@ -129,14 +134,16 @@ mismatch means the artifact is not the reviewed candidate.
    production preferences as a shortcut. Reparse, inaccessible or ambiguous paths
    block maintenance. Pin checks are snapshots: rerun immediately before use.
 3. Read the dry-run effect list: 28 product files, sidecar, Inno EXE/DAT, Start
-   Menu link, HKCU uninstall entry, optional desktop link unchecked. No product
+   Menu link, HKCU uninstall entry, optional desktop link unchecked, and the
+   Finish-page "Open DAC" box offered on a fresh interactive install. No product
    launch, login startup, automatic protection or hardware authority is expected.
 4. Keep this runbook off the covered desktop. Rehearse secure attention and Task
    Manager without DAC. Record the independent recovery channel's actual test,
    time and limitations; no remote software/firewall/account changes are included.
-5. Obtain the exact Stage 1 approval described below. Run Setup interactively as
-   the confirmed standard user, from the verified local path. Preserve the local
-   Setup log. An unexpected elevation request, redirection, protection warning
+5. Obtain the exact Stage 1 approval described below. Run Setup as the confirmed
+   standard user, from the verified local path: either interactively, clearing
+   "Open DAC and choose display settings" on the Finish page before Finish, or
+   with `/SILENT`, which never offers the launch. Preserve the local Setup log. An unexpected elevation request, redirection, protection warning
    needing bypass, running controller, reboot request or changed target aborts
    the test. Do not launch DAC from Explorer, a shortcut, CLI or installer.
 6. Run the read-only post-install tool using the fresh preflight private baseline.
@@ -263,8 +270,9 @@ identities. Blank or unknown fields block execution.
 
 First live approval must explicitly say, in substance: “On [confirmed machine],
 as [unelevated console user/session], during [attended window], install only the
-Setup with SHA-256 e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951
-into [fixed current-user target], with [demonstrated recovery/preservation plan].
+Setup with SHA-256 ea418f9f98848bfbb54bdd87fc8b6a909ec6255927fcd81c0bfb6fb48eb96da8
+into [fixed current-user target], with [demonstrated recovery/preservation plan],
+clearing the Finish-page "Open DAC" box or running Setup with `/SILENT`.
 Collect the local Setup log and read-only post-install evidence. Do not launch
 DAC, enable startup/automation/DDC, change production preferences, or restart.”
 

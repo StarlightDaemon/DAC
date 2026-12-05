@@ -3,13 +3,13 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:SafetyIdentity = [ordered]@{
-    source = '0fde83dc10a83b7067d5652404e4a7e030010e39'
+    source = '998e2f1e7f87ac9a0d279e22fd6b15bbf6f76093'
     setupName = 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe'
     archiveRoot = 'DAC-0.1.0-alpha.1-windows-x64'
-    setup = 'e46448666dfaf73601f100f6992ac6d8fe24b9c0799d9c3c1e6b47340023a951'
-    bytes = 3226030
-    receipt = '7d7d5b81d396f9ad45abc7fc6660d98e881ffddf693a9f86a655fe4a18fc17bb'
-    archive = '264285b824c01f0f8091f1afdffb04e73fe7fb3e6076e951852e98f06e5193c7'
+    setup = 'ea418f9f98848bfbb54bdd87fc8b6a909ec6255927fcd81c0bfb6fb48eb96da8'
+    bytes = 3227288
+    receipt = '0a46bdf8571686434efb1f3f065f34fdc7e26bd124156917aabbd0eef324fa02'
+    archive = 'cced0241a89708f3311f0425e08374aad6684e1b2d6af7cfc88fc72db19c5f00'
     executable = '21facf2ad02eab1f10e50e1b69b4ca0d821ca2d80cbcb7c6b4c55e24a42d6626'
     payloadFiles = 28
 }
