@@ -9,6 +9,9 @@
   dates differed. Installer verification now checks the stored times, and the
   integrity suite rebuilds Setup with UTC-06:00 and UTC+14:00 file times and
   requires identical bytes.
+- **Safety harness re-pinned** to the guided 0.1.0-alpha.1 Setup (SHA-256
+  `ea418f9f…`, identical to the release asset). The runbook's Stage 1 now says to
+  clear the Finish-page "Open DAC" box or run Setup with `/SILENT`.
 
 ## 0.1.0-alpha.1 — 2026-12-02
 
