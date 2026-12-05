@@ -95,8 +95,9 @@ $forged=[byte[]]$original.Clone(); $forged[$table+12]=3
 $forgedCrc=[BitConverter]::GetBytes([DacInstallerReader]::Crc($forged,$table,60));[Array]::Copy($forgedCrc,0,$forged,$table+60,4)
 Check-Rejection {[DacInstallerReader]::Table($forged)}
 # Dictionary and compressed-input size caps fail before decoder allocation.
-$readerRoot=Get-ChildItem -LiteralPath (Join-Path $repository 'out/private/installer-read') -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$decoder=Join-Path $readerRoot.FullName 'decoder.exe'
+# Use the decoder built by this read, even if another verifier runs concurrently.
+$readerRoot=(Read-InstallerEmbeddedContent $exe).privateRoot
+$decoder=Join-Path $readerRoot 'decoder.exe'
 $dll=Join-Path $repository '.tools/inno-7.1.0/is7zxr-x64.dll'
 foreach ($method in 1,2) {
     $input=Join-Path $private ('dictionary-'+$method+'.compressed'); $target=Join-Path $private ('dictionary-'+$method+'.decoded')
