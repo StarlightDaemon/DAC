@@ -44,6 +44,7 @@ Invoke-InstallerTool $pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'veri
 $evidence=Get-Content -LiteralPath (Join-Path $private 'positive.stdout.log') -Raw | ConvertFrom-Json
 if ($evidence.verification -cne 'passed' -or $evidence.embeddedPayloadChecked -ne $true -or $evidence.embeddedPayloadFiles -ne 28) {throw 'Installer positive evidence incomplete.'}
 $checks++
+$verifyFixture={& (Join-Path $PSScriptRoot 'verify-installer.ps1') -Installer $fixtureExe -Archive $archivePath -RequireShipping}
 foreach ($field in @('formatVersion','sourceCommit','sourceTreeSha256','sourceFiles','workingTreeModified','archiveSha256','executableSha256','compilerSha256','compilerVersion','scriptSha256','includeSha256','installerSha256','installerBytes','signed','productExecuted','fixture','fixtureId')) {
     $modified=$baseline | ConvertFrom-Json
     switch ($field) {
@@ -54,7 +55,7 @@ foreach ($field in @('formatVersion','sourceCommit','sourceTreeSha256','sourceFi
         default {$modified.$field='INVALID-FIXTURE'}
     }
     Write-Receipt $modified
-    Check-Rejection {Invoke-InstallerTool $pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'verify-installer.ps1'),'-Installer',$fixtureExe,'-Archive',$archivePath,'-RequireShipping') (Join-Path $private ('receipt-'+$field)) 120}
+    Check-Rejection $verifyFixture
 }
 foreach ($kind in @('extra-field','missing-field','string-boolean')) {
     $modified=$baseline | ConvertFrom-Json
@@ -64,16 +65,16 @@ foreach ($kind in @('extra-field','missing-field','string-boolean')) {
         'string-boolean' {$modified.signed='false'}
     }
     Write-Receipt $modified
-    Check-Rejection {Invoke-InstallerTool $pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'verify-installer.ps1'),'-Installer',$fixtureExe,'-Archive',$archivePath,'-RequireShipping') (Join-Path $private $kind) 120}
+    Check-Rejection $verifyFixture
 }
 Write-Receipt ($baseline | ConvertFrom-Json)
 # Canonical include is checked independently of its self-reported hash.
 [IO.File]::AppendAllText($fixtureInclude,'Source: "*"; DestDir: "{app}"'+"`n")
 $modified=$baseline | ConvertFrom-Json;$modified.includeSha256=(Get-FileHash $fixtureInclude).Hash.ToLowerInvariant();Write-Receipt $modified
-Check-Rejection {Invoke-InstallerTool $pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'verify-installer.ps1'),'-Installer',$fixtureExe,'-Archive',$archivePath,'-RequireShipping') (Join-Path $private 'include-wildcard') 120}
+Check-Rejection $verifyFixture
 [IO.File]::WriteAllText($fixtureInclude,$include,[Text.UTF8Encoding]::new($false));Write-Receipt ($baseline | ConvertFrom-Json)
 $modified=$baseline | ConvertFrom-Json;$modified.files=$modified.files[0..17];Write-Receipt $modified
-Check-Rejection {Invoke-InstallerTool $pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'verify-installer.ps1'),'-Installer',$fixtureExe,'-Archive',$archivePath,'-RequireShipping') (Join-Path $private 'missing-payload') 120}
+Check-Rejection $verifyFixture
 Write-Receipt ($baseline | ConvertFrom-Json)
 Initialize-InstallerReader
 $original=[IO.File]::ReadAllBytes($exe);$table=[DacInstallerReader]::Table($original)

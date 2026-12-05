@@ -81,6 +81,12 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class DacInstallerFixture {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+  public static bool OwnsHostWindow(uint pid) {
+    var window=FindWindow("DAC-Host",null);
+    return window!=IntPtr.Zero && GetWindowThreadProcessId(window,out var owner)!=0 && owner==pid;
+  }
   [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
   public static extern IntPtr CreateFile(string name,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
   [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
@@ -208,12 +214,15 @@ $lease=Join-Path $installed '.dac-lifecycle.lock'
 # desktop with a fresh profile, automation/hardware off and no login changes.
 $actualHost=ProductHost $product (Join-Path $FixtureRoot 'installed-profile') 6
 $until=[DateTime]::UtcNow.AddSeconds(3)
-do {
-    $probe=[DacInstallerFixture]::CreateFile($lease,[uint32]2147483648,0,[IntPtr]::Zero,3,0x00200000,[IntPtr]::Zero)
-    if ($probe -eq [IntPtr](-1)) {break}
-    [void][DacInstallerFixture]::CloseHandle($probe)
+# Wait without opening the lease. An exclusive probe during startup can itself
+# deny the host's first shared open and turn this readiness check into a race.
+while (-not [DacInstallerFixture]::OwnsHostWindow($actualHost.Id)) {
+    if ($actualHost.HasExited) {throw ('Fixture host exited before readiness: '+$actualHost.ExitCode)}
+    if ([DateTime]::UtcNow -ge $until) {throw 'Fixture host window did not become ready.'}
     Start-Sleep -Milliseconds 20
-} while (-not $actualHost.HasExited -and [DateTime]::UtcNow -lt $until)
+}
+$probe=[DacInstallerFixture]::CreateFile($lease,[uint32]2147483648,0,[IntPtr]::Zero,3,0x00200000,[IntPtr]::Zero)
+if ($probe -ne [IntPtr](-1)) {[void][DacInstallerFixture]::CloseHandle($probe)}
 Check ($probe -eq [IntPtr](-1) -and -not $actualHost.HasExited) 'shipping installed host acquired lifetime lease'
 $null=Run $setup $silent -1
 $null=Run $uninstaller $silent -1
