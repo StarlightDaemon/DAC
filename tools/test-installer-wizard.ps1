@@ -63,17 +63,20 @@ $freshLog=Join-Path $fixture 'wizard.log'
 Complete-Wizard $freshLog
 $timer=[Diagnostics.Stopwatch]::StartNew()
 do {
-    $window=[DacFixtureWizard]::FindWindow('DAC-Setup',$null)
+    $window=[DacFixtureWizard]::FindWindow('DAC-Setup','Quick setup — DAC — Display Activity Controls')
     if ($window -ne [IntPtr]::Zero) {break}
     Start-Sleep -Milliseconds 50
 } while ($timer.Elapsed.TotalSeconds -lt 5)
 if ($window -eq [IntPtr]::Zero) {throw 'Finish did not open Quick setup.'}
 [uint32]$owner=0
 $null=[DacFixtureWizard]::GetWindowThreadProcessId($window,[ref]$owner)
-$app=Get-Process -Id $owner
-if ($app.MainModule.FileName -ine $product -or -not $app.WaitForExit(12000) -or $app.ExitCode -ne 0) {
-    throw 'Quick setup owner or bounded product exit did not match.'
-}
+$app=[Diagnostics.Process]::GetProcessById($owner)
+# Retain a handle while the process is alive so its exit code stays available.
+[void]$app.Handle
+if ($app.MainModule.FileName -ine $product) {throw 'Quick setup belongs to an unexpected executable.'}
+if (-not $app.WaitForExit(12000)) {throw 'The bounded Quick setup process did not exit.'}
+if ($app.ExitCode -ne 0) {throw ('Quick setup exited with code '+$app.ExitCode)}
+$app.Dispose()
 Write-Output 'Interactive Install and Finish opened Quick setup from the installed executable on the private desktop.'
 $upgradeLog=Join-Path $fixture 'wizard-upgrade.log'
 Complete-Wizard $upgradeLog
