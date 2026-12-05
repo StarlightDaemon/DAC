@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Reproducible Setup across time zones.** Setup now stores one fixed UTC time
+  (2026-10-08 00:00, the package's file time) for every installed file, so a
+  local build and the GitHub build of the same commit give identical Setup bytes.
+  Before, payload file times followed the build host's time zone, so only file
+  dates differed. Installer verification now checks the stored times, and the
+  integrity suite rebuilds Setup with UTC-06:00 and UTC+14:00 file times and
+  requires identical bytes.
+
 ## 0.1.0-alpha.1 — 2026-12-02
 
 First public prerelease of standalone DAC, for Windows 11 x64.

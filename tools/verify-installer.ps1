@@ -63,6 +63,10 @@ if (-not $embedded.complete -or $embedded.payloads.Count -ne 28) {throw 'Embedde
 $destinations=@($embedded.payloads.destination | Sort-Object)
 $expectedDestinations=@($spec.files.path | ForEach-Object {'{app}\'+$_.Replace('/','\')} | Sort-Object)
 if (($destinations -join '|') -cne ($expectedDestinations -join '|') -or @($embedded.payloads | Where-Object {$_.fileType -ne 0}).Count) {throw 'Compiled destination/file inventory mismatch.'}
+# Every payload stores the package's fixed UTC time (DAC.iss TouchDate/TouchTime),
+# so Setup bytes can't depend on the build host's time zone.
+$packageFileTime=[DateTimeOffset]::new(2026,10,8,0,0,0,[TimeSpan]::Zero).ToFileTime()
+if (@($embedded.payloads | Where-Object {$_.fileTime -ne $packageFileTime -or -not $_.fileTimeUtc}).Count) {throw 'Compiled payload file times are not the fixed UTC package time.'}
 if ((($receipt.files.path|Sort-Object) -join '|') -cne (($spec.files.path|Sort-Object) -join '|')) {throw 'Installer payload allowlist mismatch.'}
 # Derive every payload identity independently from the verified input archive.
 # A delivery receipt alone cannot authorize different installed bytes.

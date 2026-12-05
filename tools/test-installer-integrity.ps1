@@ -76,6 +76,34 @@ Check-Rejection $verifyFixture
 $modified=$baseline | ConvertFrom-Json;$modified.files=$modified.files[0..17];Write-Receipt $modified
 Check-Rejection $verifyFixture
 Write-Receipt ($baseline | ConvertFrom-Json)
+# Time-zone independence. Windows has no per-process time zone; a build host's
+# zone reaches Setup only through the staged files' write times, because ZIP
+# extraction reads the package's DOS times as local time. Recompiling the same
+# staged bytes with write times shifted as on UTC-06:00 and UTC+14:00 hosts must
+# reproduce the installer exactly. Without the touch flag the same shift changes
+# the bytes, which proves the comparison can detect a time-zone dependence.
+$packageTime=[DateTimeOffset]::new(2026,10,8,0,0,0,[TimeSpan]::Zero).UtcDateTime
+$originalBytes=[IO.File]::ReadAllBytes($exe)
+function Build-ShiftedInstaller([string]$Name,[double]$OffsetHours,[string]$IncludeText) {
+    $root=Join-Path $private $Name;$out=Join-Path $root 'output';[void][IO.Directory]::CreateDirectory($out)
+    foreach ($file in $spec.files) {
+        [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture ('input/'+$spec.archiveRoot+'/'+$file.path)),$packageTime.AddHours(-$OffsetHours))
+    }
+    $shiftedInclude=Join-Path $root 'payload.iss'
+    [IO.File]::WriteAllText($shiftedInclude,$IncludeText,[Text.UTF8Encoding]::new($false))
+    Invoke-InstallerTool (Join-Path $repository '.tools/inno-7.1.0/ISCC.exe') @('--no-ide-signtools','--no-signing',
+        ('--define=PayloadInclude='+$shiftedInclude),('--define=OutputPath='+$out),(Join-Path $repository 'installer/DAC.iss')) (Join-Path $root 'compiler') 120
+    return ,[IO.File]::ReadAllBytes((Join-Path $out 'DAC-Setup-0.1.0-alpha.1-windows-x64.exe'))
+}
+foreach ($offset in -6,14) {
+    if (-not [Linq.Enumerable]::SequenceEqual([byte[]]$originalBytes,[byte[]](Build-ShiftedInstaller ('timezone'+$offset) $offset $include))) {throw 'Installer bytes depend on the build host time zone.'}
+    $checks++
+}
+$untouched=$include.Replace('; Flags: ignoreversion touch','; Flags: ignoreversion')
+if ($untouched -ceq $include) {throw 'Payload include lacks the expected touch flags.'}
+$untouchedBytes=Build-ShiftedInstaller 'timezone-untouched' -6 $untouched
+if ($untouchedBytes.Length -lt 128 -or [Linq.Enumerable]::SequenceEqual([byte[]]$originalBytes,[byte[]]$untouchedBytes)) {throw 'Time-zone comparison cannot detect shifted file times.'}
+$checks++
 Initialize-InstallerReader
 $original=[IO.File]::ReadAllBytes($exe);$table=[DacInstallerReader]::Table($original)
 $metadataAt=[BitConverter]::ToInt64($original,$table+40);$payloadAt=[BitConverter]::ToInt64($original,$table+48)
