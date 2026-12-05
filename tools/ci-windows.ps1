@@ -215,7 +215,7 @@ if ($Phase -eq 'Installer') {
     Assert-RuntimePrivacyRegression (Get-Content -LiteralPath $runtimePrivacy[-1] -Raw | ConvertFrom-Json)
     $regression=@(Invoke-PrivateScript 'installer-integrity-regression' 'test-installer-integrity.ps1' @('-Installer',$first,'-Archive',$archive) 180)
     $integrity=Get-Content -LiteralPath $regression[-1] -Raw | ConvertFrom-Json
-    if ($integrity.verification -cne 'passed' -or $integrity.checks -ne 48 -or $integrity.compiledPayloadFiles -ne 28 -or
+    if ($integrity.verification -cne 'passed' -or $integrity.checks -ne 51 -or $integrity.compiledPayloadFiles -ne 28 -or
         $integrity.installationExecuted -ne $false -or $integrity.sourceAndToolchainMutated -ne $false) {throw 'Installer regression evidence incomplete.'}
     Write-Output 'Two unsigned installers: identical bytes; source/compiler/package provenance and all 28 decoded payload files verified. Installation acceptance deferred.'
 }

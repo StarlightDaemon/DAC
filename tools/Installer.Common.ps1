@@ -16,7 +16,7 @@ function Get-InstallerPayloadInclude([string]$Repository, [string]$PayloadRoot, 
             $source = Resolve-PackageLocalPath $Repository (Join-Path $PayloadRoot $file.path)
             $directory = [IO.Path]::GetDirectoryName($file.path).Replace('/', '\')
             $target = if ($directory) { '{app}\' + $directory } else { '{app}' }
-            'Source: "' + $source + '"; DestDir: "' + $target + '"; Flags: ignoreversion'
+            'Source: "' + $source + '"; DestDir: "' + $target + '"; Flags: ignoreversion touch'
         }
         '#endif'
     )
@@ -268,7 +268,8 @@ function Read-InstallerEmbeddedContent([string]$Installer) {
         if ($flags -band 4) {[DacInstallerReader]::Restore($data,65536)}
         $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)).ToLowerInvariant()
         if ($hash -cne [Convert]::ToHexString([DacInstallerReader]::Part($loc,40,32)).ToLowerInvariant()) {throw 'Decoded payload SHA256 mismatch.'}
-        $payloads.Add([pscustomobject]@{destination=$entry.Strings[1];fileType=$entry.Tail[80];bytes=$data;sha256=$hash;chunk=$chunkAt;sub=$sub;compressed=$compressed})
+        # Inno 7.1 TSetupFileLocationEntry: FILETIME at 72; flag 2 marks it as UTC.
+        $payloads.Add([pscustomobject]@{destination=$entry.Strings[1];fileType=$entry.Tail[80];bytes=$data;sha256=$hash;chunk=$chunkAt;sub=$sub;compressed=$compressed;fileTime=[BitConverter]::ToInt64($loc,72);fileTimeUtc=(($flags -band 2) -ne 0)})
     }
     # Every chunk and decompressed byte must belong to the complete payload set.
     [long]$next=$payloadAt

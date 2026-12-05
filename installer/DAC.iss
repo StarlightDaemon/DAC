@@ -50,6 +50,12 @@ SignedUninstaller=no
 VersionInfoVersion=0.1.0.0
 VersionInfoProductVersion=0.1.0.0
 VersionInfoProductTextVersion=0.1.0-alpha.1
+; Store one fixed UTC time for every payload file (all carry the touch flag), so
+; Setup bytes don't depend on the build host's time zone or extraction times.
+; Matches the package's normalized entry time in tools/package.ps1.
+TimeStampsInUTC=yes
+TouchDate=2026-10-08
+TouchTime=00:00:00
 #ifdef FixtureRoot
 UninstallDisplayName=DAC isolated installer fixture
 #endif
