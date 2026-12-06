@@ -31,10 +31,13 @@ covered display and only that display wakes.
 
 ```mermaid
 flowchart LR
-    A["🖥️ A display goes idle"] --> B["⏱️ Its own countdown runs"]
-    B --> C["🛡️ DAC covers it<br/>black · clock · scene · photos"]
-    C -->|"mouse or keyboard<br/>on that display"| D["✅ Only that display wakes"]
-    D --> A
+    m1["🖥️ <b>Display 1</b><br/>in use<br/>stays on"]:::active
+    m2["🖥️ <b>Display 2</b><br/>idle 3 min<br/>timer running"]:::waiting
+    m3["🖥️ <b>Display 3</b><br/>idle 10 min<br/>covered by DAC"]:::covered
+    m1 ~~~ m2 ~~~ m3
+    classDef active fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef waiting fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef covered fill:#1f2937,stroke:#7c3aed,color:#f9fafb
 ```
 
 ## Who it's for
