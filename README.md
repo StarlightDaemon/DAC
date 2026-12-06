@@ -1,140 +1,181 @@
-# DAC — Display Activity Controls
+<div align="center">
 
-DAC is a lightweight native Windows application for protecting idle displays
-independently. It has its own executable, tray icon, settings, and lifecycle.
-It requires no Windhawk, browser runtime, service, administrator rights, account,
-internet connection, or telemetry.
+# DAC · Display Activity Controls
 
-**0.1.0-alpha.1 prerelease; Windows 11 x64 qualification target.** Build and test
-results and remaining limits are in [verification](docs/VERIFICATION.md)
-and the [feature-parity matrix](docs/FEATURE_PARITY.md). Synthetic/private-desktop
-tests do not establish physical multi-monitor reliability or production readiness.
+**Protect idle monitors one display at a time, from a small Windows tray app.**
 
-DAC succeeds [Display Activity Controls for Windhawk](https://github.com/StarlightDaemon/dac-windhawk).
-This repository has independent history and versioning and does not depend on
-the predecessor repository or its release artifacts. MIT source was selectively
-ported from verified historical sources; see [source provenance](docs/SOURCE_INVENTORY.md).
-The old Windhawk v0.3.0 release belongs to that separate product line.
+[![Release](https://img.shields.io/github/v/release/StarlightDaemon/DAC?include_prereleases&label=release&color=7c3aed)](https://github.com/StarlightDaemon/DAC/releases)
+[![Windows CI](https://github.com/StarlightDaemon/DAC/actions/workflows/windows-ci.yml/badge.svg?branch=main)](https://github.com/StarlightDaemon/DAC/actions/workflows/windows-ci.yml)
+![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 
-## Install and get started
+[**Download**](https://github.com/StarlightDaemon/DAC/releases) ·
+[Install](#install) ·
+[Features](#features) ·
+[Everyday use](#everyday-use) ·
+[Docs](#documentation)
 
-1. On Windows 11 x64, open **DAC-Setup-0.1.0-alpha.1-windows-x64.exe** and
-   choose **Install**. It installs offline for your Windows account. This alpha
-   is unsigned. If Windows policy blocks it, wait for a signed build.
-2. On a fresh install, leave **Open DAC and choose display settings** selected
-   and click **Finish**. To open it later or after an upgrade, search Start for **DAC**.
-3. In **Quick setup**, select a display, check **Enable protection on this display**,
-   and choose its protection style and idle time. Repeat for other displays.
-   Close any earlier display controller. When ready, check **Start protection
-   automatically when idle** and click **Save setup**.
-4. To run DAC after every sign-in, right-click its icon near the clock (it can
-   be under the hidden-icons arrow), open **Settings & setup**, and select
-   **Start DAC when I sign in**. DAC runs as a tray app in your Windows session.
+</div>
 
-Automatic protection and hardware power control default to off. The emergency
-exit is **Ctrl+Alt+Shift+F12**. To uninstall, turn off sign-in startup, choose
-**Exit DAC** in the tray, then choose **DAC → Uninstall** in Windows **Installed apps**.
-Your settings are kept.
+> [!NOTE]
+> **0.1.0-alpha.1 is an early prerelease.** The files are unsigned, and DAC has not
+> yet been qualified on real monitors. Automatic protection and hardware power
+> control start **off** until you turn them on.
 
-**Portable ZIP users** can extract the archive to a folder they control and
-open `DAC.exe` to reach the same Quick setup.
+## What it does
 
-## Use
+When a monitor sits idle, DAC covers it with black, a slow moving clock, a dim
+scene or your photos. Each display has **its own timer**, so the screen you're
+using stays on while the others are protected. Move the mouse or type on a
+covered display and only that display wakes.
 
-- Right-click the tray icon for Quick setup, Advanced settings, profiles,
-  display-specific start/stop, pause, snooze, diagnostics, appearance, and exit.
-- Left-click toggles protection by default; the tray preference menu also offers
-  Quick setup, Advanced settings and Display controls as the left-click action.
-- Open **Display controls…** from the tray for connected-display state, reasons,
-  countdowns, Start, Stop, temporary keep-awake and the selected display's settings.
-  Select a display with the arrow keys, Tab to actions, and Escape to close.
-- Open **Visual display map…** from the tray, or **Map** in Display controls,
-  to select the current desktop arrangement spatially or with the native list.
-  Selection only navigates; it does not change Windows layout or start protection.
-- Open **Diagnostics → Display inspector / OS-only rescan…**, or **Inspect** in
-  Display controls. Local details show identity, geometry, eligibility, reasons,
-  deadlines and cached quarantine/recovery. **Rescan** reads Windows display
-  information on a worker. Hardware compatibility remains **not tested / unknown**;
-  saved hardware permission is not proof of support. No live DDC probing is added.
-- In **Advanced settings → Profiles / application rules**, choose **Add background
-  running rule…**. Select an executable (full path preferred), enablement, and
-  explicit global scope or stable display targets. Apply the rule to the parent
-  draft, Apply rules, then Save. Edit/disable/delete there; Cancel discards edits.
-  Any matching instance in your user/session inhibits DAC automatic protection
-  for those targets regardless of focus. Explicit filename-only matching is
-  broader. Unknown observations retain a prior match for at most five seconds,
-  then release its contribution with a fresh idle interval and visible uncertainty.
-  Rules do not prevent Windows sleep or grant hardware permissions.
-- Set **Friendly name** in Advanced settings, then Save. Names apply across all
-  profiles and survive disconnection. Close without saving cancels edits. Empty
-  names use the OS label; Display N distinguishes duplicate names. The limit is
-  64 Unicode characters (256 UTF-8 bytes); controls and directional overrides
-  are rejected. Names appear in setup, tray menus, identification and the flyout.
-- In Display controls, keep a selected display available for **5, 15, 30 or 60
-  minutes**, a custom **1–1440 minutes**, or until a future local
-  **YYYY-MM-DD HH:MM** within 24 hours. The resolved local/UTC expiry and remaining
-  time are shown. Missing or repeated DST times are rejected; use a duration.
-  Later wall-clock/time-zone changes do not move an accepted deadline.
-  **Keep awake inhibits DAC automatic protection only. Windows may still sleep,
-  and a physical monitor may still power off.**
-- A new keep-awake request replaces that display's timer; Cancel resumes its
-  normal idle countdown with a fresh boundary. Global snooze also has to end.
-  Stop a manual/sticky presentation before creating a timer. A later explicit
-  Start overrides the timer while the manual presentation runs; the timer remains
-  available afterward until cancelled or expired. Stop a desktop span from the
-  tray before using individual controls. Disabled or unidentified targets cannot
-  acquire timers. Timers survive lock/suspend in the same process, count suspended
-  time, disappear on disconnect/ineligibility, and clear on exit/restart.
-- Choose native Black, Moving Clock, Constellation, photos, or a trusted installed
-  Windows screensaver. A custom `.scr` is a program running with your permissions;
-  only select one you trust. DAC never downloads savers.
-- Independent input is the default: mouse activity credits its display; fresh
-  keyboard activity may also credit the focused display. Delayed/unknown input
-  does not wake unrelated independent displays. Shared and spanning modes are
-  explicit alternatives. Each presentation retains its own idle history.
-- `Ctrl+Alt+Shift+F12` stops protection and exits DAC. `DAC.exe --stop` requests
-  shutdown of this user's controller in this session. Black or moving content
-  does not lock Windows or guarantee burn-in prevention.
+```mermaid
+flowchart LR
+    m1["🖥️ <b>Display 1</b><br/>in use<br/>stays on"]:::active
+    m2["🖥️ <b>Display 2</b><br/>idle 3 min<br/>timer running"]:::waiting
+    m3["🖥️ <b>Display 3</b><br/>idle 10 min<br/>covered by DAC"]:::covered
+    m1 ~~~ m2 ~~~ m3
+    classDef active fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef waiting fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef covered fill:#1f2937,stroke:#7c3aed,color:#f9fafb
+```
 
-Appearance follows Windows unless Light or Dark is chosen; Windows high contrast
-takes priority. Fujin v0.1.0 is the pinned design-token source; a verified build-time
-adapter generates the native theme. No Node/React/Mantine runtime ships.
+## Who it's for
 
-## Settings, startup, and removal
+- **OLED and multi-monitor setups** where side screens sit idle with static images
+  while you work on one.
+- **Anyone who wants different idle times per screen**, or wants some screens left
+  alone entirely.
+- **People who want a small, local tool**: no administrator rights, service,
+  account, internet connection or telemetry.
 
-Preferences normally live in `%LOCALAPPDATA%\DAC\settings-v1.ini`; the `.host`
-companion stores appearance, left-click, and startup-window preferences. Profiles,
-rules, schedules, and monitor choices use the native settings editor. Exported
-configuration can contain paths and monitor identities; redacted diagnostics are
-a separate export and exclude friendly names and applications. Schema 5 retains
-global names outside profiles and adds enabled running rules with explicit target
-scope; the first save of schemas 1–4 verifies a byte-exact migration backup
-(`.v1-backup` through `.v4-backup`). Full settings exports include names;
-profile-only exports omit device names. Runtime keep-awake timers are never
-exported or imported. Import disables automation and hardware grants for review.
-Startup registration is machine/user state and is not imported with preferences.
+## Features
 
-Implementation, current verification and remaining visible/physical acceptance:
-[F02/F03/F05 record](docs/FEATURE_IMPLEMENTATION.md).
-The [F16/F04/F11 record](docs/INSPECTOR_MAP_BACKGROUND.md) describes the inspector,
-map, running rules, current verification and remaining visible/physical acceptance.
+| | Feature | What you get |
+| :-: | --- | --- |
+| 🖥️ | **Per-display protection** | Turn protection on per display, each with its own idle time and style. |
+| 🎨 | **Protection styles** | Black, Moving Clock, Constellation, a photo slideshow, or a trusted installed Windows screensaver. |
+| 🎛️ | **Display controls panel** | Every connected display's state, reason and countdown, with Start and Stop. |
+| ☕ | **Keep awake** | Hold one display open for 5–60 minutes, a custom 1–1440 minutes, or until a set time. |
+| 📋 | **Running-app rules** | While a chosen program runs, DAC pauses automatic protection on the displays you pick. |
+| 🔁 | **Profiles and schedules** | Switch settings manually, by foreground app, or on a schedule. |
+| 🗺️ | **Display map and inspector** | Pick a display by where it sits, and see what Windows reports about it. |
+| 🏷️ | **Friendly names** | Name your displays ("Left OLED") once; the names show up everywhere. |
+| 🌗 | **Light, dark and high contrast** | Follows Windows, or choose Light or Dark. |
+| 🛑 | **Emergency exit** | **Ctrl+Alt+Shift+F12** stops protection and closes DAC at any time. |
 
-For a portable copy, keep the extracted folder in place while sign-in startup
-is enabled. To remove it, turn off sign-in startup, exit DAC and delete the
-extracted directory. Preferences live separately in `%LOCALAPPDATA%\DAC`.
+## At a glance
 
-The development workflow does not launch DAC on the operator's input desktop,
-register login startup, modify existing installations, or exercise DDC/CI. Optional
-hardware power support remains unqualified for real monitors; see [security and
-recovery limits](docs/SECURITY.md).
+| | |
+| --- | --- |
+| **Runs on** | Windows 11, 64-bit (x64) |
+| **Installs to** | Your account only (`%LOCALAPPDATA%\Programs\DAC`), no admin prompt |
+| **Download size** | About 3 MB (Setup) or 0.5 MB (portable ZIP) |
+| **Needs** | Nothing else: no runtime, service, account or internet |
+| **Settings** | `%LOCALAPPDATA%\DAC`, kept when you uninstall |
+| **License** | [MIT](LICENSE) |
 
-## Build and test
+## Install
 
-Use C++23, CMake, MSVC and Windows SDK, plus PowerShell 7 and Git for build-time
-verification. The independent portable toolchain bootstrap downloads pinned
-Microsoft payloads into `.tools` and extracts them without installing anything.
-Its provenance, exact versions, and observed metadata anomaly are documented in
-[TOOLCHAIN](docs/TOOLCHAIN.md). Alternatively use an existing x64 VS developer shell.
+### 1. Download
+
+From the [latest release](https://github.com/StarlightDaemon/DAC/releases), download
+**`DAC-Setup-0.1.0-alpha.1-windows-x64.exe`**.
+
+<details>
+<summary>Optional: check the download</summary>
+
+In PowerShell, in your Downloads folder:
+
+```powershell
+Get-FileHash .\DAC-Setup-0.1.0-alpha.1-windows-x64.exe
+```
+
+The hash must match the release's `.sha256` file.
+</details>
+
+### 2. Run Setup
+
+1. Open the Setup file and choose **Install**. No administrator prompt appears.
+2. On the last page, leave **Open DAC and choose display settings** ticked and
+   click **Finish**.
+
+> [!TIP]
+> The alpha is unsigned, so Windows SmartScreen may warn. If your organization's
+> policy blocks it, wait for a signed build.
+
+### 3. Quick setup
+
+1. Select a display and tick **Enable protection on this display**.
+2. Choose a protection style and an idle time.
+3. Repeat for any other display you want protected.
+4. Tick **Start protection automatically when idle**, then click **Save setup**.
+
+Close any other display or screensaver tool first, so the two don't compete.
+
+### 4. Optional: start with Windows
+
+Right-click the DAC icon near the clock (it may be under the **^** arrow), open
+**Settings & setup**, and tick **Start DAC when I sign in**.
+
+### Portable version
+
+Prefer no installer? Download **`DAC-0.1.0-alpha.1-windows-x64.zip`**, extract it
+to a folder you control, and open **`DAC.exe`**. You get the same Quick setup.
+
+### Uninstall
+
+1. In the tray menu, turn off **Start DAC when I sign in**, then choose **Exit DAC**.
+2. Open **Settings → Apps → Installed apps**, find **DAC**, and choose **Uninstall**.
+
+For the portable version, exit DAC and delete its folder. Your settings stay in
+`%LOCALAPPDATA%\DAC` either way.
+
+## Everyday use
+
+| To... | Do this |
+| --- | --- |
+| Open settings | Right-click the tray icon → **Quick setup** or **Advanced settings** |
+| Toggle protection | Left-click the tray icon (you can change what left-click does) |
+| See every display at once | Tray → **Display controls…** |
+| Keep one display on for a while | **Display controls** → select it → **Keep awake** |
+| Find a display by position | Tray → **Visual display map…** |
+| Pause for a program | **Advanced settings → Profiles / application rules → Add background running rule…** |
+| Rename a display | **Advanced settings** → **Friendly name** → **Save** |
+| Stop everything now | **Ctrl+Alt+Shift+F12** |
+
+## Good to know
+
+- **Keep awake and app rules only affect DAC.** Windows can still sleep, and a
+  monitor can still power itself off.
+- **Covering a screen doesn't lock Windows** and can't guarantee burn-in prevention.
+- **Custom `.scr` screensavers are programs** that run with your permissions. Only
+  pick ones you trust. DAC never downloads them.
+- **Hardware power control (DDC/CI) is experimental** and off by default. It hasn't
+  been qualified on real monitors.
+- **Imported settings arrive with automation and hardware permission turned off**,
+  so you can review them first.
+
+## Documentation
+
+| Topic | Read |
+| --- | --- |
+| What changed | [Changelog](CHANGELOG.md) |
+| What's been tested, and how | [Verification](docs/VERIFICATION.md) · [Qualification](docs/QUALIFICATION.md) |
+| Security and recovery limits | [Security](docs/SECURITY.md) |
+| How it's built | [Architecture](docs/ARCHITECTURE.md) · [Toolchain](docs/TOOLCHAIN.md) |
+| Releases | [Releasing](docs/RELEASING.md) |
+| Roadmap | [Feature review and roadmap](docs/COMPARATIVE_REVIEW.md) |
+| Third-party code | [Notices](THIRD_PARTY_NOTICES.md) |
+
+## Build from source
+
+<details>
+<summary>Build and test commands</summary>
+
+You need PowerShell 7 and Git. The bootstrap script downloads the pinned MSVC and
+Windows SDK payloads into `.tools` without installing anything (details in
+[TOOLCHAIN](docs/TOOLCHAIN.md)); an existing x64 Visual Studio developer shell also works.
 
 ```powershell
 pwsh -NoProfile -File tools/bootstrap-toolchain.ps1
@@ -143,26 +184,17 @@ pwsh -NoProfile -File tools/bootstrap-fujin.ps1
 cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --parallel 3
 ctest --test-dir build/release --output-on-failure
-cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/debug --parallel 3
-ctest --test-dir build/debug --output-on-failure
 pwsh -NoProfile -File tools/package.ps1 -BuildDirectory build/release
 ```
 
-Fujin can be bootstrapped from an existing verified local checkout; see
-[FUJIN](docs/FUJIN.md). Subsequent builds work offline. Build dependencies stay
-outside the portable binary package. Automated Windows tests create a private
-noninteractive desktop; they never switch to it. They use owned fixture programs
-and simulated power operations, not downloaded/custom savers or physical DDC.
+Automated tests run on a private desktop with simulated power operations; they
+never touch your real displays. GitHub Actions runs the same build, tests,
+analysis, packaging, installer and privacy checks on every change
+([CI details](docs/GITHUB_INTEGRATION.md#windows-ci-foundation)).
+</details>
 
-The validation-only [Windows CI workflow](docs/GITHUB_INTEGRATION.md#windows-ci-foundation)
-reproduces the pinned build, tests, analysis and package checks on GitHub Actions.
+## Background
 
-The portable package uses the explicit file list in `tools/package-manifest.json`.
-Raw build/test logs and local validation receipts remain outside the package.
-
-See [architecture](docs/ARCHITECTURE.md), [changelog](CHANGELOG.md),
-[notices](THIRD_PARTY_NOTICES.md), and the [proposed GitHub integration sequence](docs/GITHUB_INTEGRATION.md).
-
-For future development, see the [open source comparison and ranked feature roadmap](docs/COMPARATIVE_REVIEW.md),
-the [feature catalog](docs/FEATURE_CATALOG.json), and the [implementation guidelines](docs/IMPLEMENTATION_GUIDELINES.md).
+DAC succeeds [Display Activity Controls for Windhawk](https://github.com/StarlightDaemon/dac-windhawk)
+as a standalone app. It has its own history and versioning and doesn't need
+Windhawk ([source provenance](docs/SOURCE_INVENTORY.md)).
