@@ -38,6 +38,46 @@ try { [IO.Compression.ZipFileExtensions]::ExtractToFile($entry.GetEntry($script:
 [IO.File]::WriteAllText((Join-Path $installed 'foreign.txt'),'preserve')
 Reject {Assert-SafetyInstalledPayload $receipt $installed} 'extra file rejected without deletion'
 Check ([IO.File]::ReadAllText((Join-Path $installed 'foreign.txt')) -ceq 'preserve') 'unknown installed file preserved'
+# Uninstall registration, data only (no registry or installation). The first real
+# installation hit a false failure because the check expected DisplayName 'DAC'.
+$version=$script:SafetyIdentity.version
+Check ($script:SafetyIdentity.setupName -ceq "DAC-Setup-$version-windows-x64.exe" -and
+    $script:SafetyIdentity.archiveRoot -ceq "DAC-$version-windows-x64") 'pinned registration version matches the pinned Setup and package names'
+$iss=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../installer/DAC.iss'))
+Check ($iss -cmatch "(?m)^AppName=DAC\r?$" -and $iss -cmatch "(?m)^AppVersion=$([regex]::Escape($version))\r?$" -and
+    $iss -cmatch "(?m)^AppPublisher=$([regex]::Escape($script:SafetyIdentity.publisher))\r?$" -and
+    $iss -cmatch '(?s)#ifdef FixtureRoot\r?\nUninstallDisplayName=[^\r\n]*\r?\n#endif' -and
+    ([regex]::Matches($iss,'(?m)^UninstallDisplayName=')).Count -eq 1) 'shipping installer leaves the default AppName AppVersion uninstall name'
+$target='C:\dac-fixture\Programs\DAC'
+function New-Registration { [ordered]@{
+    DisplayName="DAC $version"; DisplayVersion=$version; Publisher='StarlightDaemon'
+    InstallLocation=$target+'\'; UninstallString='"'+$target+'\unins000.exe"' } }
+function Reject-Registration([hashtable]$Change,[string]$Code,[string]$Name) {
+    $registration=New-Registration
+    foreach ($key in $Change.Keys) { if ($null -eq $Change[$key]) { $registration.Remove($key) } else { $registration[$key]=$Change[$key] } }
+    $message=$null; try { Assert-SafetyUninstallRegistration $registration $target } catch { $message=$_.Exception.Message }
+    $explained=Get-SafetyFailure ([Management.Automation.ErrorRecord]::new([Exception]::new($Code),$Code,'NotSpecified',$null))
+    Check ($message -ceq $Code -and !$explained.StartsWith('Observation failed')) $Name
+}
+$accepted=$true; try { Assert-SafetyUninstallRegistration (New-Registration) $target } catch { $accepted=$false }
+Check $accepted 'shipping uninstall registration DAC <version> accepted'
+$upper=New-Registration; $upper.InstallLocation=$target.ToUpperInvariant()
+$accepted=$true; try { Assert-SafetyUninstallRegistration $upper $target } catch { $accepted=$false }
+Check $accepted 'install location compares case-insensitively without trailing separator'
+Reject-Registration @{DisplayName='DAC'} UNINSTALL_NAME 'bare DAC uninstall name rejected'
+Reject-Registration @{DisplayName='DAC isolated installer fixture'} UNINSTALL_NAME 'fixture uninstall name rejected'
+Reject-Registration @{DisplayName='DAC 0.1.0-dev'} UNINSTALL_NAME 'other-version uninstall name rejected'
+Reject-Registration @{DisplayName="dac $version"} UNINSTALL_NAME 'uninstall name compared case-sensitively'
+Reject-Registration @{DisplayVersion='0.1.0-dev'} UNINSTALL_VERSION 'wrong uninstall version rejected'
+Reject-Registration @{DisplayVersion=$null} UNINSTALL_VERSION 'missing uninstall version rejected'
+Reject-Registration @{Publisher='Someone Else'} UNINSTALL_PUBLISHER 'wrong publisher rejected'
+Reject-Registration @{InstallLocation='C:\dac-fixture\Programs\DAC-old\'} UNINSTALL_LOCATION 'wrong install location rejected'
+Reject-Registration @{InstallLocation=$null} UNINSTALL_LOCATION 'missing install location rejected'
+Reject-Registration @{UninstallString='"C:\dac-fixture\Downloads\unins000.exe"'} UNINSTALL_TARGET 'wrong uninstall command rejected'
+$missing=$null; try { Assert-SafetyUninstallRegistration ([ordered]@{}) $target } catch { $missing=$_.Exception.Message }
+Check ($missing -ceq 'UNINSTALL_MISSING') 'absent uninstall registration rejected'
+$verifier=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'safety-verify-installed.ps1'))
+Check ($verifier.Contains('Assert-SafetyUninstallRegistration $state.uninstall $state.target') -and !$verifier.Contains('DisplayName')) 'post-install verifier uses the shared registration check'
 $junction=Join-Path $fixture 'junction'
 $null=New-Item -ItemType Junction -Path $junction -Target $installed
 Reject {Get-SafetyFileInventory $junction} 'reparse root rejected'
