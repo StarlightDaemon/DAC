@@ -33,9 +33,7 @@ Check preservation {
 }
 Check integration {
     $state = Get-SafetyState
-    if ($state.uninstall.DisplayName -cne 'DAC' -or $state.uninstall.InstallLocation.TrimEnd('\') -ine $state.target.TrimEnd('\')) { throw 'UNINSTALL_REGISTRATION' }
-    $command = [string]$state.uninstall.UninstallString
-    if ($command -ine ('"'+(Join-Path $state.target 'unins000.exe')+'"')) { throw 'UNINSTALL_TARGET' }
+    Assert-SafetyUninstallRegistration $state.uninstall $state.target
     $link = Resolve-SafetyPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'DAC/DAC.lnk')
     if (!(Test-Path -LiteralPath $link)) { throw 'SHORTCUT_MISSING' }
     $shell = New-Object -ComObject WScript.Shell

@@ -12,6 +12,10 @@ $script:SafetyIdentity = [ordered]@{
     archive = 'cced0241a89708f3311f0425e08374aad6684e1b2d6af7cfc88fc72db19c5f00'
     executable = '21facf2ad02eab1f10e50e1b69b4ca0d821ca2d80cbcb7c6b4c55e24a42d6626'
     payloadFiles = 28
+    # Shipping uninstall registration. installer/DAC.iss sets no UninstallDisplayName
+    # outside fixture builds, so Inno writes AppName + ' ' + AppVersion: 'DAC <version>'.
+    version = '0.1.0-alpha.1'
+    publisher = 'StarlightDaemon'
 }
 
 function Resolve-SafetyPath([string]$Path) {
@@ -144,6 +148,20 @@ function Assert-SafetyInstalledPayload($Receipt,[string]$Root) {
     $maintenance
 }
 
+function Assert-SafetyUninstallRegistration($Uninstall,[string]$Target) {
+    # Compare a read-only snapshot of the HKCU uninstall key with the registration the
+    # pinned shipping Setup writes. Takes plain data so fixtures never touch the registry.
+    if (!$Uninstall -or !$Uninstall.Count) { throw 'UNINSTALL_MISSING' }
+    $version = $script:SafetyIdentity.version
+    if ([string]$Uninstall['DisplayName'] -cne ('DAC '+$version)) { throw 'UNINSTALL_NAME' }
+    if ([string]$Uninstall['DisplayVersion'] -cne $version) { throw 'UNINSTALL_VERSION' }
+    if ([string]$Uninstall['Publisher'] -cne $script:SafetyIdentity.publisher) { throw 'UNINSTALL_PUBLISHER' }
+    # Inno stores the directory with a trailing separator; Windows paths compare case-insensitively.
+    $location = [string]$Uninstall['InstallLocation']
+    if (!$location -or $location.TrimEnd('\') -ine $Target.TrimEnd('\')) { throw 'UNINSTALL_LOCATION' }
+    if ([string]$Uninstall['UninstallString'] -ine ('"'+(Join-Path $Target 'unins000.exe')+'"')) { throw 'UNINSTALL_TARGET' }
+}
+
 function New-SafetyFinding([string]$Id,[ValidateSet('PASS','WARNING','BLOCKED','FAIL')][string]$Status,[string]$Explanation) {
     [pscustomobject]@{id=$Id;status=$Status;explanation=$Explanation}
 }
@@ -172,7 +190,11 @@ function Get-SafetyFailure($Failure) {
         BASELINE_LIMIT='Baseline exceeds the 4 MiB limit.'
         BASELINE_IDENTITY='Baseline user, machine, session or elevation does not match.'
         STATE_CHANGED='Settings, startup ownership or target differs from the baseline.'
-        UNINSTALL_REGISTRATION='Current-user uninstall name or install location differs.'
+        UNINSTALL_MISSING='Current-user uninstall registration is missing.'
+        UNINSTALL_NAME='Current-user uninstall DisplayName is not the shipping name DAC <pinned version>.'
+        UNINSTALL_VERSION='Current-user uninstall DisplayVersion is not the pinned version.'
+        UNINSTALL_PUBLISHER='Current-user uninstall Publisher is not the pinned publisher.'
+        UNINSTALL_LOCATION='Current-user uninstall InstallLocation is not the expected installation folder.'
         UNINSTALL_TARGET='Uninstall command does not point exactly to the expected generated uninstaller.'
         SHORTCUT_MISSING='Expected current-user Start Menu shortcut is missing.'
         SHORTCUT_TARGET='Start Menu target or arguments differ.'

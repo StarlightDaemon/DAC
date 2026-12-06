@@ -1,5 +1,36 @@
 # DAC safety harness verification
 
+## Post-install verifier correction (2026-12-06)
+
+The owner's first attended Stage 1 run (installation only, 2026-12-06) on the
+pinned `ea418f9f…` Setup installed silently, with no prompts. The post-install
+verifier passed `payload` (28 files), `preservation` and `noCurrentController`,
+but reported `integration` FAIL ("Current-user uninstall name or install
+location differs"). The failure was in the check, not the installation: it
+required the HKCU uninstall `DisplayName` to be exactly `DAC`, while the shipping
+`installer/DAC.iss` sets no `UninstallDisplayName` (only fixture builds do), so
+Inno Setup writes AppName and AppVersion, `DAC 0.1.0-alpha.1`. The owner read
+the uninstall entry by hand: name, version, publisher, install location and
+uninstall command were all the expected values. Because the check stopped at the
+name, its uninstall-command and Start Menu shortcut steps did not run on that
+machine.
+
+The check now compares the whole shipping registration exactly (see step 6 of
+the [runbook](REAL_HARDWARE_SAFETY.md#installation-only-procedure)):
+`DisplayName` `DAC <version>`, `DisplayVersion`, `Publisher`, `InstallLocation`
+and `UninstallString`, with version and publisher taken from the pinned identity.
+Each field has its own failure message. The Setup, its receipt and the pin are
+unchanged, so no re-pin was needed.
+
+| Check | Result |
+| --- | --- |
+| `test-safety.ps1` | 51 checks passed against the retained Setup and ZIP (was 35). New: the pinned version matches the pinned Setup and package names; shipping `DAC.iss` sets AppName `DAC`, the pinned AppVersion and publisher, and `UninstallDisplayName` only in fixture builds; a shipping-style registration is accepted, with a letter-case and trailing-separator variant of the folder; bare `DAC`, fixture, other-version and wrong-case names, wrong or missing version, wrong publisher, wrong or missing folder, wrong uninstall command and an absent entry are each rejected with their own failure; the post-install verifier uses the shared check. Data only: no registry write, installation or product launch. Restoring the old `DAC` expectation makes the suite fail. |
+| `test-safety-observer.ps1` | 4 checks passed on the private desktop, with a test runner built from this change (product sources unchanged). |
+| Publication audit | The CI `Release`, `Package`, `Installer` and `Audit` phases passed locally on this change; the audit reported zero findings. |
+
+Stage 1 needs the corrected verifier rerun on the target (read-only) before it
+can be recorded as PASS; that rerun, and Stage 2, still need the owner's approval.
+
 ## Current alpha.1 candidate
 
 The harness pins the guided 0.1.0-alpha.1 Setup

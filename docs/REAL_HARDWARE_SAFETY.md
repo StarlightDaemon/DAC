@@ -115,7 +115,8 @@ script or toolchain produces a different candidate. To qualify a newer build: bu
 it from a clean tree with the CI phases above, copy the Setup, its `.sha256` and
 `.verification.json`, and the ZIP and its `.sha256` to a durable local folder, then
 update the `$script:SafetyIdentity` table in `tools/Safety.Common.ps1` (`source`, `setupName`, `archiveRoot`,
-`setup`, `bytes`, `receipt`, `archive`, `executable`, `payloadFiles`), this section,
+`setup`, `bytes`, `receipt`, `archive`, `executable`, `payloadFiles`, and the uninstall
+registration's `version` and `publisher`), this section,
 and rerun both safety test scripts. Never edit a pin to make a check pass; a
 mismatch means the artifact is not the reviewed candidate.
 
@@ -151,6 +152,19 @@ mismatch means the artifact is not the reviewed candidate.
    extra/missing files, inventories sidecar and uninstaller separately, checks
    current-user Start Menu/uninstall targets and compares settings/Run ownership.
    It refuses to bless unknown extra files; preserve them and investigate.
+   The `integration` check expects the HKCU uninstall entry the pinned shipping
+   Setup writes, exactly: `DisplayName` `DAC <version>` (shipping `DAC.iss` sets no
+   `UninstallDisplayName`, so Inno uses AppName and AppVersion; for this pin
+   `DAC 0.1.0-alpha.1`), `DisplayVersion` `<version>`, `Publisher` `StarlightDaemon`,
+   `InstallLocation` the target folder (trailing separator and letter case
+   ignored), and `UninstallString` the quoted `unins000.exe` in that folder. It
+   then checks that the Start Menu `DAC\DAC.lnk` targets `DAC.exe` with no
+   arguments. Version and publisher come from the pinned identity in
+   `tools/Safety.Common.ps1`. Each mismatch reports which field differs. Before
+   2026-12-06 the check expected `DisplayName` `DAC`, so the first attended
+   Stage 1 run reported a false `integration` FAIL on a correct registration and
+   never reached the uninstall-command and shortcut steps (see
+   [SAFETY_VERIFICATION](SAFETY_VERIFICATION.md)).
 7. Review generated uninstaller EXE/DAT and empty inert sidecar separately with
    the attended Setup log and existing fixture evidence. Recorded hashes are an
    inventory, not independent authentication of these generated files. Verify
