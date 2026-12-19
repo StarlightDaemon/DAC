@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Quick setup now rejects outdated Advanced settings drafts, including drafts
+  that would restore hardware permissions revoked while the editor was open.
+- Display starts wait for discovery. A failed sticky start releases the affected
+  display so input and idle timers work again.
+- A shutdown request arriving during a clock sample now gets its full grace
+  period. The supervisor reports timeouts with exit code 124.
+- Settings saves preserve the per-host diagnostic limit. Schedule fields reject
+  signed zero.
+- Safety checks now compare the preflight candidate and console session, verify
+  both checksum files and record registry value digests instead of command text.
+  The observer records the process exit code.
+
 - **Reproducible Setup across time zones.** Setup now stores one fixed UTC time
   (2026-10-08 00:00, the package's file time) for every installed file, so a
   local build and the GitHub build of the same commit give identical Setup bytes.

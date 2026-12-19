@@ -40,6 +40,15 @@ function Assert-ReviewedReleaseWorkflow([string]$Workflow) {
     if ($digest -cne '6ed06de4b655fce25216f5ce1e056f7c643ec65749209f57ff5635191cb35f5a') {throw 'Release workflow differs from the reviewed exact contract.'}
 }
 function Assert-InstallerVerification($Evidence) {
+    foreach ($field in @('embeddedPayloadChecked','fixture','unsigned','productExecuted')) {
+        if ($Evidence.$field -isnot [bool]) {throw "Expected installer evidence boolean: $field"}
+    }
+    foreach ($field in @('embeddedPayloadFiles','payloadFiles')) {
+        if ($Evidence.$field -isnot [long] -and $Evidence.$field -isnot [int]) {throw "Expected installer evidence integer: $field"}
+    }
+    foreach ($field in @('verification','sourceCommit','sourceTreeSha256')) {
+        if ($Evidence.$field -isnot [string]) {throw "Expected installer evidence string: $field"}
+    }
     if ($Evidence.verification -cne 'passed' -or $Evidence.embeddedPayloadChecked -ne $true -or
         $Evidence.embeddedPayloadFiles -ne 28 -or $Evidence.payloadFiles -ne 28 -or $Evidence.fixture -ne $false -or
         $Evidence.unsigned -ne $true -or $Evidence.productExecuted -ne $false -or
@@ -204,7 +213,7 @@ if ($Phase -eq 'Installer') {
         [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $repository $first))) -cne [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $repository $second)))) {throw 'Independent installer outputs differ.'}
     $receipts=@(foreach ($installer in @($first,$second)) {
         $log=@(Invoke-PrivateScript 'installer-verify' 'verify-installer.ps1' @('-Installer',$installer,'-Archive',$archive,'-RequireShipping') 120)
-        $verified=Get-Content -LiteralPath $log[-1] -Raw | ConvertFrom-Json
+        $verified=Get-Content -LiteralPath $log[-1] -Raw | ConvertFrom-Json -NoEnumerate
         Assert-InstallerVerification $verified
         $verified
     })

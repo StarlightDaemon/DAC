@@ -91,9 +91,8 @@ $notes = @(
     ''
     '## Status'
     ''
-    'This is a prerelease for Windows 11 x64. Automated tests run on private desktops with simulated hardware; DAC has not been qualified on real monitors, and hardware power control (DDC/CI) is experimental. See docs/QUALIFICATION.md in the repository for what remains.'
+    Get-ReleaseStatus $prerelease
 )
-if (-not $prerelease) { $notes = $notes[0..($notes.Count - 5)] }
 # Keep incomplete output out of the release directory, including when two jobs race.
 $pending = Resolve-PackageLocalPath $root ($output + '.' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $pending

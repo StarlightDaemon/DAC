@@ -77,14 +77,15 @@ try {
     if ($listed.Count -ne $files.Count - 1) { throw 'Archive and checksum manifest file sets differ.' }
     foreach ($name in $files.Keys) { if ($name -cne 'SHA256SUMS.txt' -and -not $listed.ContainsKey($name)) { throw "Unlisted archive payload: $name" } }
 
-    $peReceipt = $utf8.GetString((Read-EntryBytes $files['PE-VERIFICATION.json'])) | ConvertFrom-Json
+    $peReceipt = $utf8.GetString((Read-EntryBytes $files['PE-VERIFICATION.json'])) | ConvertFrom-Json -NoEnumerate
+    Assert-PeReceiptTypes $peReceipt
     [string[]]$receiptKeys = @($peReceipt.PSObject.Properties.Name)
     [string[]]$allowedKeys = @('architecture','subsystem','ASLR','DEP','highEntropyVA','CFG','imports','version','sha256','bytes')
     [Array]::Sort($receiptKeys, [StringComparer]::Ordinal); [Array]::Sort($allowedKeys, [StringComparer]::Ordinal)
     if (($receiptKeys -join '|') -cne ($allowedKeys -join '|')) { throw 'PE receipt has unexpected or missing fields.' }
     $peBytes = Read-EntryBytes $files['DAC.exe']
     $exeHash = Hash-Entry $files['DAC.exe']
-    if ($peReceipt.sha256 -cne $exeHash -or [long]$peReceipt.bytes -ne $peBytes.Length) { throw 'Embedded PE receipt does not match DAC.exe bytes.' }
+    if ($peReceipt.sha256 -cne $exeHash -or $peReceipt.bytes -ne $peBytes.Length) { throw 'Embedded PE receipt does not match DAC.exe bytes.' }
 
     # Read the PE and VERSIONINFO directly from ZIP bytes, with no extraction/execution.
     function Assert-PeRange([long]$Offset, [long]$Count) {
@@ -147,7 +148,7 @@ try {
     [string[]]$actualImports = @($imports | ForEach-Object { $_.ToUpperInvariant() })
     [string[]]$recordedImports = @($peReceipt.imports | ForEach-Object { $_.ToUpperInvariant() })
     [Array]::Sort($actualImports, [StringComparer]::Ordinal); [Array]::Sort($recordedImports, [StringComparer]::Ordinal)
-    if (($actualImports -join '|') -cne ($recordedImports -join '|')) { throw 'PE import receipt mismatch.' }
+    if ($actualImports.Length -ne $recordedImports.Length -or ($actualImports -join '|') -cne ($recordedImports -join '|')) { throw 'PE import receipt mismatch.' }
     $resourceRva = Read-U32 ($optional+128)
     $resourceSize = Read-U32 ($optional+132)
     $resourceBase = Map-Rva $resourceRva $resourceSize

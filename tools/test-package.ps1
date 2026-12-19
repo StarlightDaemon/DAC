@@ -93,6 +93,18 @@ function New-ChangedArchive([string]$Name, [string]$Add = '', [string]$Omit = ''
     } finally { $outputZip.Dispose(); $stream.Dispose(); $inputZip.Dispose() }
     return $output
 }
+$validPe = & (Join-Path $PSScriptRoot 'verify-pe.ps1') -Executable $executablePath | ConvertFrom-Json
+Assert-PeReceiptTypes $validPe
+foreach ($field in @('ASLR','DEP','highEntropyVA','CFG','bytes','architecture','subsystem','version','sha256','imports')) {
+    $invalid=$validPe.PSObject.Copy()
+    if ($field -eq 'imports') { $invalid.imports=$validPe.imports -join '|' }
+    elseif ($validPe.$field -is [string]) { $invalid.$field=@($validPe.$field) }
+    else { $invalid.$field=[string]$validPe.$field }
+    Expect-PackageFailure "reject PE receipt type drift in $field" '*Expected PE receipt*' { Assert-PeReceiptTypes $invalid }
+}
+$invalid.imports=@(123)
+Expect-PackageFailure 'reject non-string import' '*Expected PE receipt string: import*' { Assert-PeReceiptTypes $invalid }
+
 $added = New-ChangedArchive 'unexpected-document' -Add 'docs/PRIVATE.md'
 Expect-PackageFailure 'reject an extra Markdown file' '*explicit package allowlist*' { & $verify -Archive $added }
 $priorReceipt = New-ChangedArchive 'prior-receipt' -Add 'evidence/package-receipt.json'

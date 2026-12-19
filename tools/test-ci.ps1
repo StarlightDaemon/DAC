@@ -185,6 +185,10 @@ foreach ($field in @('verification','embeddedPayloadChecked','embeddedPayloadFil
         default {$invalid.$field='invalid'}
     }
     Expect-Rejection {Assert-InstallerVerification $invalid}
+    $invalid=$evidence.PSObject.Copy()
+    if ($evidence.$field -is [string]) { $invalid.$field=@($evidence.$field) }
+    else { $invalid.$field=[string]$evidence.$field }
+    Expect-Rejection {Assert-InstallerVerification $invalid}
 }
 Expect-Rejection {Assert-InstallerVerification ([pscustomobject]@{verification='passed'})}
 $runtimeEvidence=[pscustomobject]@{verification='passed';checks=59;positiveChecks=4;negativeChecks=55;resourceBytes=1452;resourceSha256='b02caa228cd8290d58c399c4f99fddf6f2f6fc81cf3297faf2ca346e1f5c085b';oneOccurrenceOnly=$true;installationExecuted=$false;sourceAndToolchainMutated=$false}
