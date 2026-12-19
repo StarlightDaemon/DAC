@@ -2,6 +2,26 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Get-ReleaseStatus([bool]$Prerelease) {
+    $platform = if ($Prerelease) { 'This is a prerelease for Windows 11 x64.' } else { 'This build targets Windows 11 x64.' }
+    $platform + ' Automated tests run on private desktops with simulated hardware. DAC has not been qualified on real monitors, and hardware power control (DDC/CI) is experimental. See docs/QUALIFICATION.md in the repository for what remains.'
+}
+
+function Assert-PeReceiptTypes($Receipt) {
+    # PowerShell comparisons can coerce quoted numbers and booleans or filter arrays.
+    foreach ($field in @('architecture','subsystem','version','sha256')) {
+        if ($Receipt.$field -isnot [string]) { throw "Expected PE receipt string: $field" }
+    }
+    foreach ($field in @('ASLR','DEP','highEntropyVA','CFG')) {
+        if ($Receipt.$field -isnot [bool]) { throw "Expected PE receipt boolean: $field" }
+    }
+    if ($Receipt.bytes -isnot [long]) { throw 'Expected PE receipt integer: bytes' }
+    if ($Receipt.imports -isnot [array]) { throw 'Expected PE receipt array: imports' }
+    foreach ($dll in $Receipt.imports) {
+        if ($dll -isnot [string]) { throw 'Expected PE receipt string: import' }
+    }
+}
+
 function Assert-PackageName([string]$Name) {
     if (-not $Name -or $Name.Contains('\') -or $Name.Contains(':') -or $Name.StartsWith('/') -or $Name.EndsWith('/')) {
         throw "Noncanonical package file name: $Name"

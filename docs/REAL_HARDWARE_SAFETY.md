@@ -24,7 +24,7 @@ The following table and Stage 1 approval apply to the pinned build: the guided
 | Setup <-> DAC | `installation-lease.hpp`: every installed invocation holds shared sidecar read lease through OS teardown; Setup/uninstall hold exclusive lease and reject unmanaged/reparse targets | Singleton disappearance is insufficient. No maintenance while any host/helper remains. Lease failure is a stop condition, never a reason to remove the lock file. |
 | DAC -> presentations | `policy.hpp`: automatic and per-monitor hardware opt-in default false; `platform.hpp`: independent target attribution, native hide and bounded redacted counters | Existing settings/profiles may already grant authority. Use a new approved test profile; never assume defaults apply to existing settings. Physical input routing needs observed tests. |
 | DAC -> emergency | `SafetyMain`: separate thread registers Ctrl+Alt+Shift+F12; failure aborts initialization; hotkey sets stop, hides owned windows and ends owned jobs | Registration is not a demonstrated physical key path. Harness simulates safety registration; Stage 2 must demonstrate the real chord before covering displays. |
-| DAC -> supervisor | `standalone.cpp`: startup deadline 30 seconds, shutdown deadline 8 seconds, self-termination only, optional `--run-for-seconds 1..86400` | In-process supervisor and OS driver calls are not independent recovery. Runtime bound starts after initialization; allow up to 30 seconds startup + chosen runtime + 8 seconds shutdown, then abort. |
+| DAC -> supervisor | `standalone.cpp`: startup deadline 30 seconds, shutdown deadline 8 seconds, self-termination only, optional `--run-for-seconds 1..86400` | In-process supervisor and OS driver calls are not independent recovery. The supervisor starts after argument and lease checks. The runtime clock starts after initialization. Treat 30 seconds plus runtime plus 8 seconds as an abort threshold. A startup error dialog can outlive supervision. |
 | Stop client -> session | `RequestStop`: scoped user/session event, waits up to 12 seconds for singleton disappearance | A verified CLI path does not identify the event's owner. Do not automatically invoke `--stop`. Require exact ownership and confirm retained process exit separately. |
 | Safety tools -> OS | Read-only queries, hashes, explicit allowlisted public summary; optional ignored local evidence | Snapshot, same-user TOCTOU and permissions limitations remain. Name-based inventory cannot prove no renamed/injected controller. No watchdog, service, scheduled task, product launch or recovery actuator is added. |
 | Operator -> external recovery | Printed/off-device runbook plus locally rehearsed secure-attention/Task Manager; optionally an independently demonstrated secondary-machine channel | Neither a NIC, installed remote client, same-desktop terminal nor assertion flag proves availability. Manual recovery is mandatory. No guaranteed recovery claim. |
@@ -59,7 +59,10 @@ Preflight defaults to no evidence writes and never launches Setup/DAC. `-Capture
 creates a fresh `out/private/safety/<GUID>/private.json` and `summary.json`, without
 overwriting previous runs. The public result reports the GUID only. Private data
 includes machine/account/SID/session, PnP topology/adapter associations, driver
-versions, process paths/owners, settings file hashes and relevant registry values.
+versions, process paths/owners and settings file hashes. Private preflight schema 2
+records the names and SHA-256 digests of matching Run values and uninstall values.
+Review the actual registry entries locally. Keep older schema 1 captures private
+because they can include command arguments.
 For matching scheduled tasks, the capture records only the task folder, name and state.
 No monitor serial-number query, process command-line, window-title, key-content,
 password or network-credential collection is performed. Settings file names may
@@ -78,8 +81,9 @@ be reinterpreted as install-ready merely because artifact verification passes.
 The observer is bounded to 1–30 seconds, retains a process handle, requires the
 pinned DAC hash plus exact path/PID/UTC start ticks/current SID/session, and samples
 working set, handle count and CPU time. Exit is reported only if the retained
-process handle observes it. Lack of exit during sampling means unknown, not a hang
-or a pass. Observation failure takes no recovery action. Source identity is a
+process handle observes it. The observer reports the exit code when available.
+Code 124 indicates a supervisor timeout. A null code means the process was
+still running at the last sample. Observation failure takes no recovery action. Source identity is a
 source-derived pinned claim; process samples are automated observations;
 `VisibleOutcome`/`RecoveryUsed` are explicitly operator reports. No input is
 intercepted. Use DAC's existing **Export redacted diagnostics** for wake/input,
@@ -148,7 +152,13 @@ mismatch means the artifact is not the reviewed candidate.
    needing bypass, running controller, reboot request or changed target aborts
    the test. Do not launch DAC from Explorer, a shortcut, CLI or installer.
 6. Run the read-only post-install tool using the fresh preflight private baseline.
-   It verifies the complete 28-file payload against ZIP-derived bytes, detects
+   The baseline must identify this candidate, the same user, machine and session,
+   and a non-elevated local console capture. Schema 2 requires a successful ZIP
+   check. For older schema 1 evidence, confirm the ZIP step separately because
+   the old capture did not record whether the operator supplied the ZIP.
+   These checks detect mismatched evidence. They cannot authenticate a local
+   file or prove its freshness. Keep the original evidence and review its time.
+   The tool verifies the complete 28-file payload against ZIP-derived bytes, detects
    extra/missing files, inventories sidecar and uninstaller separately, checks
    current-user Start Menu/uninstall targets and compares settings/Run ownership.
    It refuses to bless unknown extra files; preserve them and investigate.

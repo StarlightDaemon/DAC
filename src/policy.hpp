@@ -297,6 +297,9 @@ struct PreviewHealth {
 bool PowerDue(const Preference& p,State state,Time began,Time now) {
     return p.hardware&&p.powerAfter>0&&state!=State::Dim&&Running(state)&&now>=began&&now-began>=static_cast<Time>(p.powerAfter)*1000;
 }
+bool ShutdownExpired(Time stopping,Time now) {
+    return stopping!=0&&now>=stopping&&now-stopping>=8000;
+}
 struct PowerDeadline {
     Time began=0,cancellation=0;bool recovering=false,off=false;
     int Sample(Time now,bool stop,bool acknowledged) {
@@ -310,7 +313,7 @@ enum class DeadlineKind { None,Activation,Presentation,Black,Hardware,KeepAwake 
 struct Explanation {Reason primary=Reason::Idle;uint32_t flags=0;DeadlineKind kind=DeadlineKind::None;Time remaining=0;};
 enum class PowerSource {Unknown,AC,DC};
 PowerSource PowerFromStatus(bool valid,unsigned status){return !valid?PowerSource::Unknown:status==0?PowerSource::DC:status==1?PowerSource::AC:PowerSource::Unknown;}
-bool ClockMinute(const std::string& text,int& minute){int h=0,m=0;if(text.size()!=5||text[2]!=':'||!Number(text.substr(0,2),h)||!Number(text.substr(3),m)||h<0||h>23||m<0||m>59)return false;minute=h*60+m;return true;}
+bool ClockMinute(const std::string& text,int& minute){int h=0,m=0;if(text.size()!=5||text[2]!=':'||text.find_first_not_of("0123456789:")!=std::string::npos||!Number(text.substr(0,2),h)||!Number(text.substr(3),m)||h<0||h>23||m<0||m>59)return false;minute=h*60+m;return true;}
 std::string ClockText(int minute){char text[6];snprintf(text,sizeof(text),"%02d:%02d",std::clamp(minute,0,1439)/60,std::clamp(minute,0,1439)%60);return text;}
 
 struct Foreground {AppIdentity app;std::set<std::string> monitors;bool valid=true,owned=false;};
@@ -394,7 +397,7 @@ struct Controller {
         }
     }
     const Policy& PolicyNow()const{return effectiveReady?effective:static_cast<const Policy&>(config);}
-    void Topology(const std::vector<std::string>& ids,Time now) {inputBoundary=now;nodes.clear();manualPreferences.clear();for(auto& id:ids)nodes[id]={now,++serial,State::Desktop,false};PruneLeases(now);}
+    void Topology(const std::vector<std::string>& ids,Time now) {inputBoundary=now;nodes.clear();manualPreferences.clear();explanations.clear();for(auto& id:ids)nodes[id]={now,++serial,State::Desktop,false};PruneLeases(now);}
     Preference Pref(const std::string& id) const {
         if(id=="@span")return spanPreference;
         if(auto n=nodes.find(id);n!=nodes.end()&&n->second.manual&&Running(n->second.state)){auto m=manualPreferences.find(id);if(m!=manualPreferences.end()){auto p=m->second;auto base=config.monitors.find(id);p.hardware=p.hardware&&base!=config.monitors.end()&&base->second.hardware;if((base!=config.monitors.end()&&!base->second.enabled)||unidentified.contains(id))p.enabled=false;return p;}}

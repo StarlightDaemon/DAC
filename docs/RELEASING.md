@@ -46,9 +46,10 @@ build and is re-pinned only by its own procedure.
    Setup, portable ZIP, a `.sha256` for each, and `SHA256SUMS.txt`.
 5. Review the draft on GitHub: title, notes, prerelease flag, file names and
    checksums. Optionally download Setup on a test machine and check its hash.
-   Local `Package` and `Installer` phases on the tagged commit give the same ZIP
-   and Setup bytes as the draft, whatever the build host's time zone: Setup
-   stores one fixed UTC time for every payload file.
+   Compare local `Package` and `Installer` results with the hosted checksums.
+   The `v0.1.0-alpha.1` tag predates the fixed UTC payload timestamps. Rebuilding
+   that tag in another time zone can produce different Setup bytes. Use the
+   hosted checksum for the distributed file. Later builds use fixed UTC times.
 6. The owner publishes the draft. To abandon it instead, delete the draft and the
    tag, fix the problem, and tag again.
 

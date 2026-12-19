@@ -6,14 +6,18 @@ param(
 )
 . (Join-Path $PSScriptRoot 'Safety.Common.ps1')
 $findings = [Collections.Generic.List[object]]::new()
-$detail = [ordered]@{schema=1;utc=[DateTime]::UtcNow.ToString('o');operatorRecoveryAssertion=$Recovery}
+$detail = [ordered]@{schema=2;utc=[DateTime]::UtcNow.ToString('o');operatorRecoveryAssertion=$Recovery}
 function Finding($Id,$Status,$Text) { $findings.Add((New-SafetyFinding $Id $Status $Text)) }
 function Probe($Id,[scriptblock]$Read) {
     try { & $Read } catch { Finding $Id BLOCKED (Get-SafetyFailure $_) }
 }
 Probe artifact {
     if (!$Installer) { Finding artifact BLOCKED 'Supply the canonical Setup path and its adjacent receipts.'; return }
-    try { $detail.artifact=Assert-SafetyArtifact $Installer $Archive; Finding artifact PASS 'Pinned Setup bytes, receipt, source, AMD64 GUI PE and unsigned state match.' }
+    try {
+        $detail.artifact=Assert-SafetyArtifact $Installer $Archive
+        $detail.archiveVerified=[bool]$Archive
+        Finding artifact PASS 'Pinned Setup bytes, receipt, source, AMD64 GUI PE and unsigned state match.'
+    }
     catch { Finding artifact FAIL (Get-SafetyFailure $_) }
     if (!$Archive) { Finding archive BLOCKED 'Supply the pinned package for complete payload comparison before installation.' }
 }
@@ -85,11 +89,14 @@ Probe controllers {
     Finding discovery WARNING 'Name-based discovery cannot exclude renamed portable controllers or injected Windhawk modules. Operator inspection is mandatory.'
 }
 Probe state {
-    $detail.state = Get-SafetyState
+    $state = Get-SafetyState
+    $registration = $state.uninstall
+    $state.uninstall=Get-SafetyValueDigests $registration
+    $detail.state=$state
     if ($detail.state.product.Count -eq 0 -and $detail.state.uninstall.Count -eq 0) { Finding installation PASS 'No existing target installation or uninstall registration; normal first-install state.' }
     elseif ($detail.state.product.Count -gt 0 -and $detail.state.uninstall.Count -gt 0 -and
-        $detail.state.uninstall.Contains('InstallLocation') -and
-        [string]$detail.state.uninstall.InstallLocation.TrimEnd('\') -ieq $detail.state.target.TrimEnd('\') -and
+        $registration.Contains('InstallLocation') -and
+        [string]$registration.InstallLocation.TrimEnd('\') -ieq $detail.state.target.TrimEnd('\') -and
         @($detail.state.product | Where-Object path -eq '.dac-lifecycle.lock').Count -eq 1) {
         Finding installation WARNING 'Managed installation candidate exists. Validate its payload, uninstaller and running-process lease before maintenance.'
     } else { Finding installation BLOCKED 'Existing files/registration do not establish an idle managed installation; do not adopt portable files.' }

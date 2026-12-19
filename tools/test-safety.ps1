@@ -24,6 +24,40 @@ Copy-Item -LiteralPath ($Installer+'.verification.json') -Destination ($copy+'.v
 Reject {Assert-SafetyArtifact $copy $Archive} 'changed checksum receipt rejected'
 $badZip=Join-Path $fixture 'bad.zip'; [IO.File]::WriteAllText($badZip,'invalid')
 Reject {Assert-SafetyArtifact $Installer $badZip} 'wrong package rejected'
+$copyZip=Join-Path $fixture ([IO.Path]::GetFileName($Archive))
+Copy-Item -LiteralPath $Archive -Destination $copyZip
+Reject {Assert-SafetyArtifact $Installer $copyZip} 'missing package checksum receipt rejected'
+[IO.File]::WriteAllText(($copyZip+'.sha256'),'wrong')
+Reject {Assert-SafetyArtifact $Installer $copyZip} 'changed package checksum receipt rejected'
+
+# Round trip the same receipt and identity shape saved by the preflight.
+$sample=@{schema=1;artifact=$receipt;state=@{startup=@{};settings=@();target='fixture'};identity=@{console=$true;remote=$false;elevated=$false;session=1;machine='test';sid='test'}}
+$sampleJson=$sample | ConvertTo-Json -Depth 16
+$accepted=$true
+try { Assert-SafetyBaseline ($sampleJson | ConvertFrom-Json -AsHashtable) } catch { $accepted=$false }
+Check $accepted 'pinned local console preflight candidate accepted'
+$current=$sampleJson | ConvertFrom-Json -AsHashtable
+$current.schema=[long]2
+Reject {Assert-SafetyBaseline $current} 'schema 2 without archive observation rejected'
+$current.archiveVerified=$false
+Reject {Assert-SafetyBaseline $current} 'schema 2 without verified ZIP rejected'
+$current.archiveVerified=$true
+$accepted=$true
+try { Assert-SafetyBaseline $current } catch { $accepted=$false }
+Check $accepted 'current private evidence schema accepted'
+foreach ($change in @(
+    {param($b) $b.state.Remove('startup')}, {param($b) $b.state.settings=$null},
+    {param($b) $b.schema='1'}, {param($b) $b.Remove('artifact')},
+    {param($b) $b.artifact.sourceCommit='other'}, {param($b) $b.artifact.installerSha256='other'},
+    {param($b) $b.artifact.archiveSha256='other'}, {param($b) $b.artifact.executableSha256='other'},
+    {param($b) $b.artifact.fixture=$true}, {param($b) $b.artifact.workingTreeModified='false'},
+    {param($b) $b.identity.console=$false}, {param($b) $b.identity.remote=$true},
+    {param($b) $b.identity.elevated=$true}, {param($b) $b.identity.session=0}
+)) {
+    $invalid=$sampleJson | ConvertFrom-Json -AsHashtable
+    & $change $invalid
+    Reject {Assert-SafetyBaseline $invalid} "invalid preflight rejected ($change)"
+}
 $expanded=Join-Path $fixture 'expanded'; [IO.Compression.ZipFile]::ExtractToDirectory($Archive,$expanded)
 $installed=Join-Path $expanded $script:SafetyIdentity.archiveRoot
 [IO.File]::WriteAllBytes((Join-Path $installed '.dac-lifecycle.lock'),[byte[]]@())
@@ -44,7 +78,11 @@ $version=$script:SafetyIdentity.version
 Check ($script:SafetyIdentity.setupName -ceq "DAC-Setup-$version-windows-x64.exe" -and
     $script:SafetyIdentity.archiveRoot -ceq "DAC-$version-windows-x64") 'pinned registration version matches the pinned Setup and package names'
 $iss=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../installer/DAC.iss'))
-Check ($iss -cmatch "(?m)^AppName=DAC\r?$" -and $iss -cmatch "(?m)^AppVersion=$([regex]::Escape($version))\r?$" -and
+# Current source may advance while the safety candidate stays pinned.
+$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package-manifest.json') -Raw | ConvertFrom-Json
+Check ($iss -cmatch '(?m)^AppVersion=([^\r\n]+)\r?$' -and
+    $manifest.archiveRoot -ceq "DAC-$($Matches[1])-windows-x64") 'current installer version matches current portable package'
+Check ($iss -cmatch "(?m)^AppName=DAC\r?$" -and
     $iss -cmatch "(?m)^AppPublisher=$([regex]::Escape($script:SafetyIdentity.publisher))\r?$" -and
     $iss -cmatch '(?s)#ifdef FixtureRoot\r?\nUninstallDisplayName=[^\r\n]*\r?\n#endif' -and
     ([regex]::Matches($iss,'(?m)^UninstallDisplayName=')).Count -eq 1) 'shipping installer leaves the default AppName AppVersion uninstall name'
@@ -83,6 +121,13 @@ $null=New-Item -ItemType Junction -Path $junction -Target $installed
 Reject {Get-SafetyFileInventory $junction} 'reparse root rejected'
 Reject {Resolve-SafetyPath (Join-Path $junction 'missing/child')} 'reparse ancestor with missing leaf rejected'
 $canary='PRIVATE_SAFETY_CANARY'
+$oldRun=[ordered]@{DAC="DAC.exe --argument $canary"}
+$encoded=Get-SafetyValueDigests $oldRun
+Check ($encoded.DAC -cmatch '^[A-F0-9]{64}$' -and !(ConvertTo-Json $encoded).Contains($canary)) 'registry evidence excludes raw command arguments'
+$legacyRun=$oldRun | ConvertTo-Json | ConvertFrom-Json -AsHashtable
+Check ((Get-SafetyValueDigests $legacyRun).DAC -ceq $encoded.DAC) 'schema 1 startup comparison survives JSON round trip'
+$legacyRun.DAC+=' changed'
+Check ((Get-SafetyValueDigests $legacyRun).DAC -cne $encoded.DAC) 'changed startup argument changes preservation digest'
 & {
     function Get-ScheduledTask {
         $handler = [pscustomobject]@{ClassId='fixture'; Data=$canary}

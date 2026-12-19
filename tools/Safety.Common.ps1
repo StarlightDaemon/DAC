@@ -59,6 +59,8 @@ function Assert-SafetyArtifact([string]$Installer, [string]$Archive) {
     if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') { throw 'ARTIFACT_SIGNING' }
     if ($Archive) {
         if ((Get-SafetyDigest $Archive) -cne $script:SafetyIdentity.archive) { throw 'ARCHIVE_IDENTITY' }
+        $checksum = Resolve-SafetyPath ($Archive+'.sha256')
+        if ([IO.File]::ReadAllText($checksum) -cne ($script:SafetyIdentity.archive+'  '+[IO.Path]::GetFileName($Archive)+"`n")) { throw 'CHECKSUM_RECEIPT' }
         $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-SafetyPath $Archive))
         try {
             if ($zip.Entries.Count -ne $script:SafetyIdentity.payloadFiles) { throw 'ARCHIVE_INVENTORY' }
@@ -117,6 +119,16 @@ function Get-SafetyControllerTasks {
     }
 }
 
+function Get-SafetyValueDigests([Collections.IDictionary]$Values) {
+    # Keep the value names for review, but never persist command arguments.
+    $result=[ordered]@{}
+    foreach ($name in ($Values.Keys | Sort-Object)) {
+        $json=ConvertTo-Json -InputObject $Values[$name] -Compress
+        $result[$name]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($json)))
+    }
+    $result
+}
+
 function Get-SafetyState {
     $settings = Join-Path $env:LOCALAPPDATA 'DAC'
     $target = Join-Path $env:LOCALAPPDATA 'Programs/DAC'
@@ -128,7 +140,7 @@ function Get-SafetyState {
         target=Resolve-SafetyPath $target
         settings=@(Get-SafetyFileInventory $settings)
         product=@(Get-SafetyFileInventory $target)
-        startup=$startup
+        startup=Get-SafetyValueDigests $startup
         uninstall=Get-SafetyRegistry 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{BB5697BB-B07F-4DD9-BD9B-8991BDF19A64}_is1'
     }
 }
@@ -146,6 +158,30 @@ function Assert-SafetyInstalledPayload($Receipt,[string]$Root) {
         ($maintenance | Where-Object path -eq 'unins000.exe').bytes -lt 128 -or
         ($maintenance | Where-Object path -eq 'unins000.dat').bytes -eq 0) { throw 'MAINTENANCE_FILES' }
     $maintenance
+}
+
+function Assert-SafetyBaseline($Before) {
+    # A preflight can save private evidence even when an observation failed.
+    # Only compare preservation for the pinned build and a local console capture.
+    if ($Before -isnot [Collections.IDictionary] -or $Before['schema'] -isnot [long] -or $Before.schema -notin @(1,2) -or
+        $Before['artifact'] -isnot [Collections.IDictionary]) { throw 'BASELINE_ARTIFACT' }
+    if ($Before.schema -eq 2 -and ($Before['archiveVerified'] -isnot [bool] -or !$Before.archiveVerified)) { throw 'BASELINE_ARTIFACT' }
+    if ($Before['state'] -isnot [Collections.IDictionary] -or $Before.state['startup'] -isnot [Collections.IDictionary] -or
+        $Before.state['settings'] -isnot [array] -or $Before.state['target'] -isnot [string]) { throw 'BASELINE_STATE' }
+    $artifact=$Before.artifact
+    $pin=$script:SafetyIdentity
+    $expected=@{sourceCommit=$pin.source;installerSha256=$pin.setup;archiveSha256=$pin.archive;executableSha256=$pin.executable}
+    foreach ($key in $expected.Keys) {
+        if ($artifact[$key] -isnot [string] -or $artifact[$key] -cne $expected[$key]) { throw 'BASELINE_ARTIFACT' }
+    }
+    foreach ($key in @('fixture','workingTreeModified')) {
+        if ($artifact[$key] -isnot [bool] -or $artifact[$key]) { throw 'BASELINE_ARTIFACT' }
+    }
+    $id=$Before['identity']
+    if ($id -isnot [Collections.IDictionary] -or $id['console'] -isnot [bool] -or !$id.console -or
+        $id['remote'] -isnot [bool] -or $id.remote -or $id['elevated'] -isnot [bool] -or $id.elevated -or
+        $id['session'] -isnot [long] -or $id.session -le 0 -or $id['sid'] -isnot [string] -or
+        $id['machine'] -isnot [string]) { throw 'BASELINE_IDENTITY' }
 }
 
 function Assert-SafetyUninstallRegistration($Uninstall,[string]$Target) {
@@ -187,8 +223,10 @@ function Get-SafetyFailure($Failure) {
         INSTALLED_INVENTORY='Installed file inventory has missing or extra files.'
         INSTALLED_PAYLOAD='An installed product file differs from its verified package bytes.'
         MAINTENANCE_FILES='Maintenance sidecar or generated uninstaller file shape differs.'
+        BASELINE_STATE='Baseline settings, startup or target observation is incomplete.'
+        BASELINE_ARTIFACT='Baseline schema or candidate identity differs from the pinned preflight.'
         BASELINE_LIMIT='Baseline exceeds the 4 MiB limit.'
-        BASELINE_IDENTITY='Baseline user, machine, session or elevation does not match.'
+        BASELINE_IDENTITY='Baseline user, machine, local console session or elevation does not match.'
         STATE_CHANGED='Settings, startup ownership or target differs from the baseline.'
         UNINSTALL_MISSING='Current-user uninstall registration is missing.'
         UNINSTALL_NAME='Current-user uninstall DisplayName is not the shipping name DAC <pinned version>.'

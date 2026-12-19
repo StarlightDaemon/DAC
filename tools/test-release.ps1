@@ -51,6 +51,11 @@ function Assert-Release([bool]$Condition, [string]$Message) {
 }
 
 try {
+    foreach ($preview in @($true,$false)) {
+        $status=Get-ReleaseStatus $preview
+        Assert-Release ($status.Contains('prerelease') -eq $preview) 'prerelease label does not follow the version'
+        Assert-Release ($status.Contains('not been qualified on real monitors') -and $status.Contains('DDC/CI) is experimental')) 'qualification warning must survive a stable version'
+    }
     $good = New-Fixture 'good'
     Assert-Release ((Invoke-Stage $good $tag) -eq 0) 'valid inputs were rejected'
     $assets = Join-Path $good.output 'assets'

@@ -37,7 +37,7 @@ try {
     Remove-Item Function:Invoke-CimMethod
     if ($foreign.status -ne 'BLOCKED' -or $process.HasExited) { throw 'Foreign ownership not rejected safely.' }
     $observed=(& $observer -ProcessId $process.Id -Executable $exe -StartUtc $started -Seconds 20 -Capture | Out-String) | ConvertFrom-Json
-    if (!$observed.automated.identityMatched -or !$observed.automated.exitObserved -or $observed.automated.samples -lt 1 -or !$process.WaitForExit(1000) -or $process.ExitCode -ne 0) { throw 'Bounded passive observation failed.' }
+    if (!$observed.automated.identityMatched -or !$observed.automated.exitObserved -or $observed.automated.samples -lt 1 -or !$process.WaitForExit(1000) -or $process.ExitCode -ne 0 -or $observed.automated.exitCode -ne $process.ExitCode) { throw 'Bounded passive observation failed.' }
     $after=Get-SafetyState | ConvertTo-Json -Depth 12 -Compress
     if ($before -cne $after) { throw 'Production state changed.' }
     [ordered]@{verification='passed';checks=4;privateDesktop=$true;staleStartRejected=$true;foreignOwnerRejected=$true;retainedExitObserved=$true;productionStateUnchanged=$true;physicalDesktopQualified=$false} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Fixture 'results.json')

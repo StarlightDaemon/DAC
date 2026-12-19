@@ -32,12 +32,12 @@ struct Supervisor {
     static DWORD WINAPI Run(void* context) {
         auto& self=*static_cast<Supervisor*>(context);
         while(WaitForSingleObject(self.finished,25)==WAIT_TIMEOUT) {
-            const auto now=GetTickCount64(),stopping=dac::shutdownRequestedAt.load();
-            if((stopping&&now-stopping>=8000)||(!dac::startupComplete&&now-self.started>=30000)) {
+            const auto stopping=dac::shutdownRequestedAt.load(),now=GetTickCount64();
+            if(dac::ShutdownExpired(stopping,now)||(!dac::startupComplete&&now-self.started>=30000)) {
                 // OS teardown closes owned jobs and windows even when a worker is
                 // stuck in COM, decoding, filesystem or a driver. Fault tickets
                 // remain on disk; uncertain hardware is never silently cleared.
-                Print("DAC exceeded its shutdown/startup deadline; terminating this owned process.\n",true);
+                // An inherited stderr pipe may block. Report timeout via the exit code.
                 TerminateProcess(GetCurrentProcess(),124);
             }
         }
