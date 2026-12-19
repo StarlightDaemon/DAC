@@ -39,7 +39,9 @@ void NextPolicy() {
     Controller selected;selected.config=profiles;selected.Topology({"A","disabled"},0);selected.SelectPolicy(0,100);selected.foreground={app,{"A"},true};selected.SelectPolicy(100,100);selected.foreground.app={};selected.SelectPolicy(600,100);selected.foreground.app=app;selected.SelectPolicy(900,100);Check(selected.activeProfile.empty(),"rapid app switching debounced");Check(selected.SelectPolicy(1900,100)&&selected.activeProfile=="Gaming","stable app profile applied once");auto serial=selected.serial;for(Time t=1901;t<4000;t+=50)Check(!selected.SelectPolicy(t,100)&&selected.serial==serial,"unchanged effective policy never resets every poll");selected.foreground.valid=false;selected.SelectPolicy(4100,100);selected.SelectPolicy(5100,100);Check(selected.activeProfile.empty(),"stale app identity cannot select profile");selected.config.monitors["A"].hardware=true;selected.Manual("A",5200,true);selected.config.monitors["A"].hardware=false;Check(!selected.Pref("A").hardware,"manual captured permission capped after revocation");selected.legacyAutomationBlocked=true;selected.Reset(0);selected.Tick(9000,{});Check(!selected.Any(),"legacy startup caps profile/base automation");
     Check(ExecutableEqual("C:\\\xc3\x89\\Game.exe","c:\\\xc3\xa9\\game.exe"),"Unicode Windows executable case matching");
     Controller owned;owned.config=profiles;owned.Topology({"A"},0);owned.config.manualProfile="Night";owned.SelectPolicy(1,100);owned.Manual("A",2,true);auto kept=owned.nodes["A"];owned.foreground.owned=true;owned.config.manualProfile="Gaming";owned.SelectPolicy(3,100);Check(owned.activeProfile=="Gaming"&&owned.nodes["A"].generation==kept.generation&&owned.nodes["A"].began==kept.began,"explicit manual selection precedes owned focus and preserves manual session");owned.config.manualProfile.clear();owned.SelectPolicy(4,100);Check(owned.activeProfile.empty(),"explicit automatic release resolves while settings owns focus");
-    int minute=0;Check(ClockMinute("23:59",minute)&&minute==1439&&ClockText(0)=="00:00"&&!ClockMinute("24:00",minute)&&!ClockMinute("09:60",minute),"plain-language HH:MM schedule form");
+    int minute=0;
+    Check(!ClockMinute("-0:00",minute)&&!ClockMinute("01:-0",minute),"schedule requires two unsigned digits per field");
+    Check(ClockMinute("23:59",minute)&&minute==1439&&ClockText(0)=="00:00"&&!ClockMinute("24:00",minute)&&!ClockMinute("09:60",minute),"plain-language HH:MM schedule form");
     puts("POLICY next-beta: schema3/migration, UTF-8, reasons, app sources, input modes, snooze, profiles, permission caps, stages, XInput and battery pass");
 }
 
@@ -164,6 +166,8 @@ int main() {
     advanced.config.perInput=false;advanced.config.monitors["A"].input=1;advanced.Manual("A",20000);advanced.Input(21000,{"B"},true);Check(Running(advanced.nodes["A"].state),"local input override global mode");
     Check(!PowerDue(pref,State::Desktop,0,20000)&&!PowerDue(pref,State::Black,10000,9999)&&PowerDue(pref,State::Black,0,12000),"hardware deadline requires presentation and monotonic time");
     pref.hardware=false;Check(!PowerDue(pref,State::Black,0,999999),"hardware opt-in mandatory");
+    Check(!ShutdownExpired(0,9000)&&!ShutdownExpired(1001,1000)&&!ShutdownExpired(1000,8999)&&
+        ShutdownExpired(1000,9000),"shutdown requires a full grace period even across a stale clock sample");
     PowerDeadline deadline{1000};Check(deadline.Sample(5999,false,false)==0&&deadline.Sample(6000,false,false)==1,"query deadline begins recovery rather than killing wake");
     Check(deadline.Sample(10999,false,false)==0&&deadline.Sample(11000,false,false)==2,"recovery gets a separate full grace");
     deadline={1000};Check(deadline.Sample(2000,false,true)==0&&deadline.Sample(999999,false,true)==0,"accepted off can remain until activity");

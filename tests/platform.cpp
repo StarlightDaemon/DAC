@@ -19,6 +19,8 @@ void Pump() { MSG msg;while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {Translate
 struct SessionSnapshot {size_t runs{},windows{},jobs{},powers{};int powerPhase=0;State a{},b{},c{};Time aGeneration{},bGeneration{};bool hidden=true;};
 SessionSnapshot snapshot;
 LRESULT SetupSessions() {
+    // This fixture supplies a complete catalog, independent of any pending OS scan.
+    ++topologyEpoch;topologyPending=false;
     injectedObservations=true;controller=Controller{};controller.config.perInput=true;controller.config.media=false;
     controller.config.monitors={{"A",{true,1}},{"B",{true,2}},{"C",{true,-1}}};
     displays={{"A","",L"Injected A",nullptr,{-640,0,0,360},true},{"B","",L"Injected B",nullptr,{0,0,640,360},true},{"C","",L"Injected C",nullptr,{640,0,1280,360},true}};
@@ -54,7 +56,10 @@ LRESULT ChangeSettings() {Config c=controller.config;for(auto& [id,p]:c.monitors
 LRESULT ConfigureSession() {fixtureModes["A"]=L"--hang";return AddRun(displays[0],0,1,true)&&!AddRun(displays[0],0,1,true);}
 void OnUi(LRESULT(*action)()) {DWORD_PTR result=0;Check(SendMessageTimeoutW(ui,WM_APP+101,0,reinterpret_cast<LPARAM>(action),SMTO_ABORTIFHUNG,2000,&result)&&result,"UI-owner production integration command");}
 template<class Predicate> void Until(Predicate predicate,DWORD timeout,const char* what) {
-    Time begin=GetTickCount64();do {OnUi(SnapshotSessions);if(predicate())return;Sleep(20);}while(GetTickCount64()-begin<timeout);Check(false,what);
+    Time begin=GetTickCount64();do {OnUi(SnapshotSessions);if(predicate())return;Sleep(20);}while(GetTickCount64()-begin<timeout);
+    fprintf(stderr,"Session timeout: runs=%zu windows=%zu jobs=%zu states=%d/%d/%d\n",
+        snapshot.runs,snapshot.windows,snapshot.jobs,int(snapshot.a),int(snapshot.b),int(snapshot.c));
+    Check(false,what);
 }
 #include "features-platform.hpp"
 #include "flyout-fixture.hpp"
@@ -201,6 +206,21 @@ void Advanced() {
     OnUi(SpanSession);Until([]{return snapshot.runs==1;},2000,"single desktop-spanning host");OnUi(VerifySpan);
     OnUi(DismissA);Until([]{return snapshot.runs==0;},2000,"span dismisses on activity anywhere");OnUi(RejectSpan);
     OnUi(ConfigurationFailure);Until([]{return snapshot.runs==0;},3000,"configuration failure cleaned");OnUi(VerifyConfigurationFailure);
+    OnUi(+[]()->LRESULT{
+        topologyPending=true;
+        SendMessageW(ui,WM_HOTKEY,11,0);
+        Check(!controller.Any()&&!Span(-1)&&runs.empty(),"pending discovery blocks sticky hotkey and span");
+        topologyPending=false;
+        auto peer=controller.nodes.at("B").generation;
+        controller.Manual("A",GetTickCount64(),true,-1);
+        auto& a=controller.nodes.at("A");a.powerRequested=true;
+        auto generation=a.generation;
+        controller.blocked=true;Reconcile();controller.blocked=false; // AddRun rejects the pending start.
+        Check(a.state==State::Desktop&&!a.manual&&!a.sticky&&!a.powerRequested&&a.generation!=generation&&
+            !controller.manualPreferences.contains("A")&&controller.nodes.at("B").generation==peer&&
+            controller.AcceptInput("A",a,a.last+1),"failed sticky start releases input and clears only the failed request");
+        return 1;
+    });
     OnUi(+[]()->LRESULT{controller.config.hotkeys=true;RegisterControls();SendMessageW(ui,WM_HOTKEY,11,0);return controller.Any()&&controller.nodes["A"].sticky;});
     OnUi(+[]()->LRESULT{SendMessageW(ui,WM_HOTKEY,11,0);return !controller.Any();});Until([]{return snapshot.runs==0;},3000,"toggle-all cleanup");
     Shutdown();injectedObservations=false;puts("PLATFORM advanced PASS: Fujin light/dark/high-contrast painting and draft retention, native controls, icon creation, DPI/resource stability, recoverable tray startup, options/draft, span bounds/disabled exclusion, configuration error, sticky hotkey dispatch; no real hotkey registration or tray visibility claim");
@@ -258,7 +278,10 @@ LRESULT NextMigration(){auto savedPath=configPath;configPath=Executable()+L".nex
     std::string original="\xef\xbb\xbf# reordered schema two fixture\ntimeout=17\nversion=2\nautomatic=0\nmonitor.41=0,2\npolicy.41=0,1,-1,0,0,0,0\nassets.41=||30|0|0|0|0\n",read;
     auto marker=PowerMarker("fixture-private-identity");std::string recovery="fixture-private-identity\nPRIVATE-RECOVERY-SECRET\nfault";Check(WriteFileText(marker,recovery,error)&&WriteFileText(configPath,original,error),"isolated schema2/recovery fixtures");Config next;next.monitors["A"].enabled=false;
     Check(WriteFileText(backup,"junk",error)&&!Save(next),"invalid preexisting rollback backup blocks migration");Check(ReadFileText(configPath,read,error,true)&&read==original,"rejected backup preserves exact source including BOM");DeleteFileW(Extended(backup).c_str());
-    Check(Save(next),"first schema2 to schema4 transaction");Check(ReadFileText(backup,read,error,true)&&read==original,"migration backup byte exact");Config parsed;std::string parseError;Check(ReadFileText(configPath,read,error)&&Parse(read,parsed,parseError)&&parsed.sourceSchema==5&&!parsed.monitors["A"].enabled,"forward migration and disabled monitor survive");
+    diagnostics=1000;
+    Check(Save(next),"first schema2 to schema4 transaction");
+    Check(diagnostics>=1000,"settings save does not replenish the host diagnostic budget");
+    Check(ReadFileText(backup,read,error,true)&&read==original,"migration backup byte exact");Config parsed;std::string parseError;Check(ReadFileText(configPath,read,error)&&Parse(read,parsed,parseError)&&parsed.sourceSchema==5&&!parsed.monitors["A"].enabled,"forward migration and disabled monitor survive");
     auto live=Serialize(controller.config);{Handle held(CreateFileW(Extended(configPath).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr));Check(held&&!Save(Config{})&&Serialize(controller.config)==live,"failed replacement keeps active preferences");}
     Check(WriteFileText(configPath,"version=999\n",error)&&!Save(next),"future schema ordinary save fails closed");Check(ReadFileText(configPath,read,error)&&read=="version=999\n","future source preserved");Check(Save(Config{},true,true),"explicit reset can preserve and replace unsupported bytes");
     bool resetBackup=false;WIN32_FIND_DATAW item{};HANDLE find=FindFirstFileW(Extended(configPath+L".reset-backup-*").c_str(),&item);if(find!=INVALID_HANDLE_VALUE){auto dir=configPath.substr(0,configPath.find_last_of(L'\\')+1);do{std::string bytes;if(ReadFileText(dir+item.cFileName,bytes,error,true)&&bytes=="version=999\n")resetBackup=true;}while(FindNextFileW(find,&item));FindClose(find);}Check(resetBackup,"reset backup retains exact invalid original");
@@ -296,6 +319,10 @@ LRESULT QuickSetupUi(){
     SendMessageW(setupWindow,WM_COMMAND,3,0);Check(!setupWindow&&IsWindowEnabled(editor)&&draft.monitors["A"].timeout==777,"cancel restores editor without losing its draft");
     ShowSetup();SendMessageW(setupWindow,WM_COMMAND,406,0);Check(setupWindow&&editor&&controller.config.perInput&&controller.config.monitors["A"].timeout==777&&!setupEdited,"quick setup saves through canonical transaction and stays open");SendMessageW(setupWindow,WM_COMMAND,3,0);Check(!setupWindow&&IsWindowEnabled(editor),"close after save is independent and restores editor");
     Check(controller.config.monitors["A"].hardware&&controller.config.monitors["disconnected"].folder=="C:\\retained","setup preserves advanced and disconnected preferences");
+    controller.config.monitors["A"].hardware=false;
+    ShowSetup();
+    Check(!setupWindow&&IsWindowEnabled(editor)&&!controller.config.monitors["A"].hardware&&draft.monitors["A"].hardware&&
+        saveFailure.find(L"changed elsewhere")!=std::wstring::npos,"stale Advanced draft cannot restore revoked hardware consent via Quick setup");
     DestroyWindow(editor);ShowSetup();
     Check(IsDlgButtonChecked(setupWindow,408)==BST_CHECKED,"saved independent input persists when quick setup reopens");
     SendDlgItemMessageW(setupWindow,408,BM_CLICK,0,0);setupCloseResponse=IDYES;SendMessageW(setupWindow,WM_COMMAND,3,0);

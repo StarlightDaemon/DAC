@@ -1075,7 +1075,11 @@ void Reconcile() {
     for(auto& d:displays) {
         auto& n=controller.nodes[d.id]; if(!Running(n.state)) continue;
         bool exists=false; for(auto& r:runs) if(r->id==d.id) { exists=true; break; }
-        if(!exists&&!AddRun(d,n.generation,n.state==State::Dim?-3:n.presentation==-2?controller.Pref(d.id).saver:n.presentation)) { n.state=State::Desktop; n.last=GetTickCount64(); Notice(L"Unable to create presentation; activation delayed."); }
+        if(!exists&&!AddRun(d,n.generation,n.state==State::Dim?-3:n.presentation==-2?controller.Pref(d.id).saver:n.presentation)) {
+            n={GetTickCount64(),++controller.serial,State::Desktop,false};
+            controller.manualPreferences.erase(d.id);
+            Notice(L"Unable to create presentation; activation delayed.");
+        }
     }
     auto span=controller.nodes.find("@span");
     if(span!=controller.nodes.end()) {
@@ -1084,7 +1088,7 @@ void Reconcile() {
             if(!exists&&!AddRun(spanningDisplay,span->second.generation,span->second.presentation))controller.nodes.erase(span);}
     }
 }
-void Reset(ResetCause cause=ResetCause::Other) {Count(wakeTiming.resets[static_cast<size_t>(cause)]); controller.Reset(GetTickCount64()); StopRuns(); nextPoll=0; }
+void Reset(ResetCause cause=ResetCause::Other) {if(cause==ResetCause::Topology)lastReasons.clear();Count(wakeTiming.resets[static_cast<size_t>(cause)]); controller.Reset(GetTickCount64()); StopRuns(); nextPoll=0; }
 void RefreshTopology() {
     // Startup only. Subsequent discovery runs on the bounded rescan worker.
     bool complete=false;auto next=Catalog(&complete);
@@ -1347,7 +1351,7 @@ bool Save(Config next,bool reset=true,bool resetPreferences=false) {
         Note(L"settings persistence failed",error);return SaveFailed(L"Could not write settings. Check folder permissions or file locks. Your changes remain open; previous settings are retained.",error);
     }
     ++configurationEpoch;
-    if(reset&&(!labelsOnly||resetPreferences)&&(!rulesOnly||resetPreferences)){controller.effectiveReady=false;controller.InvalidateBackground();Reset();}controller.PruneLeases(GetTickCount64());debug=controller.config.debug;diagnostics=0;if(!rulesOnly||resetPreferences)InvalidateMedia();RegisterControls();return true;
+    if(reset&&(!labelsOnly||resetPreferences)&&(!rulesOnly||resetPreferences)){controller.effectiveReady=false;controller.InvalidateBackground();Reset();}controller.PruneLeases(GetTickCount64());debug=controller.config.debug;if(!rulesOnly||resetPreferences)InvalidateMedia();RegisterControls();return true;
 }
 void Reload() {
     controller.legacyAutomationBlocked=LegacyStartupPresent();
@@ -1774,7 +1778,7 @@ LRESULT CALLBACK SetupProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
 void ShowSetup(){
     if(setupWindow){SetForegroundWindow(setupWindow);return;}
     if(options||workspace){SetForegroundWindow(options?options:workspace);return;}
-    if(editor&&!StoreGlobalDraft())return;
+    if(editor&&(!EditorCurrent()||!StoreGlobalDraft()))return;
     setupDraft=editor?draft:controller.config;setupBaseline=Serialize(controller.config);setupDisplays=displays;
     setupLayout={};setupScroll=0;setupHeight=734;setupLoading=true;setupEdited=false;
     setupWindow=CreateWindowExW(WS_EX_APPWINDOW|WS_EX_CONTROLPARENT,L"DAC-Setup",L"Quick setup — DAC — Display Activity Controls",WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_MAXIMIZEBOX|WS_VSCROLL,CW_USEDEFAULT,CW_USEDEFAULT,760,784,editor,nullptr,GetModuleHandleW(nullptr),nullptr);
@@ -1927,9 +1931,14 @@ void StopMonitor(const std::string& id) {
     auto it=controller.nodes.find(id);if(it!=controller.nodes.end())it->second={GetTickCount64(),++controller.serial,State::Desktop,false};
     for(auto& r:runs)if(r->id==id)r->cancel=true;for(auto& task:powerTasks)if(task->id==id)task->cancel=true;
 }
-void ManualAll(bool sticky=false) { StopMonitor("@span");for(auto& d:displays) if(d.identified) controller.Manual(d.id,GetTickCount64(),sticky); Reconcile(); }
+void ManualAll(bool sticky=false,int presentation=-2) {
+    if(topologyPending)return;
+    StopMonitor("@span");
+    for(auto& d:displays)if(d.identified)controller.Manual(d.id,GetTickCount64(),sticky,presentation);
+    Reconcile();
+}
 bool Span(int saver,bool sticky=false,const std::string& source="") {
-    if(displays.empty()||controller.blocked||controller.paused)return false;
+    if(topologyPending||displays.empty()||controller.blocked||controller.paused)return false;
     for(auto& d:displays)if(!d.identified||!controller.Pref(d.id).enabled)return false;
     Reset();spanningDisplay=displays.front();spanningDisplay.id="@span";spanningDisplay.alias=source.empty()?displays.front().id:source;
     controller.spanPreference=controller.Pref(spanningDisplay.alias);controller.spanPreference.hardware=false;controller.spanPreference.powerAfter=0;
@@ -1946,6 +1955,7 @@ void Menu(HWND w) {
     if(!presentations||!automation||!displayMenu||!profilesMenu||!settingsMenu||!diagnosticsMenu){for(HMENU part:{menu,presentations,automation,displayMenu,profilesMenu,settingsMenu,diagnosticsMenu})if(part)DestroyMenu(part);return;}
     bool menuReady=true;
     auto append=[&](HMENU parent,UINT flags,UINT_PTR id,const wchar_t* label){if(!AppendMenuW(parent,flags,id,label)){menuReady=false;if(flags&MF_POPUP)DestroyMenu(reinterpret_cast<HMENU>(id));}};
+    const auto menuEpoch=topologyEpoch;
     bool stopIntent=controller.Any();std::vector<std::string> menuIds;
     append(menu,MF_STRING,1,stopIntent?L"Stop all":L"Start enabled monitors");
     append(menu,MF_SEPARATOR,0,nullptr);
@@ -2005,13 +2015,17 @@ void Menu(HWND w) {
     POINT point{}; GetCursorPos(&point); SetForegroundWindow(w);
     UINT choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_NONOTIFY,point.x,point.y,0,w,nullptr);
     DestroyMenu(menu); PostMessageW(w,WM_NULL,0,0);
+    // TrackPopupMenu pumps messages. Never start from a superseded display list.
+    if((choice==1&&!stopIntent)||(choice>=5&&choice<=7)){
+        if(topologyPending||menuEpoch!=topologyEpoch)return;
+    }
     if(choice==1) { if(stopIntent) Reset(); else ManualAll(); }
     else if(choice==2) { controller.paused=!controller.paused; Reset(); }
     else if(choice==3) ShowSettings(); else if(choice==4) SetEvent(stopEvent);
     else if(choice==5) ManualAll(true);
     else if(choice==6) {HMONITOR monitor=MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST);int saver=-1;std::string source;for(auto& d:displays)if(d.handle==monitor){saver=controller.Pref(d.id).saver;source=d.id;}
         if(!Span(saver,false,source))Notice(L"Spanning requires every connected monitor to be identified and enabled, and protection unpaused.");}
-    else if(choice==7) {StopMonitor("@span");for(auto& d:displays)if(d.identified)controller.Manual(d.id,GetTickCount64(),false,-1);Reconcile();}
+    else if(choice==7) ManualAll(false,-1);
     else if(choice>=10&&choice<=14){int minutes[]={5,15,30,60,0};controller.Snooze(GetTickCount64(),minutes[choice-10]);Reconcile();}
     else if(choice==63)ShowDisplayMap();else if(choice==64)ShowInspector();else if(choice==15)ShowSetup();else if(choice==16)IdentifyDisplays();else if(choice==17)ExportDiagnostics(w);else if(choice==18)MessageBoxW(w,ConflictText().c_str(),L"Read-only conflicts",MB_OK);
     else if(choice>=50&&choice<=56){auto next=integration;if(choice<=52)next.appearance=static_cast<int>(choice)-50;
@@ -2025,6 +2039,7 @@ void Menu(HWND w) {
     else if(choice==29||(choice>=30&&choice<30+controller.config.profiles.size())){Config next=controller.config;next.manualProfile=choice==29?"":next.profiles[choice-30].name;Save(next,false);}
     else if(choice>=100) {
         size_t index=(choice-100)/6; int action=(choice-100)%6; if(index>=menuIds.size()) return;
+        if(action!=1&&!CurrentDisplayTarget(menuIds[index],menuEpoch))return;
         auto selected=std::find_if(displays.begin(),displays.end(),[&](const Display& d){return d.id==menuIds[index];});
         if(selected==displays.end()) return;auto& d=*selected;
         StopMonitor("@span");
@@ -2063,7 +2078,7 @@ LRESULT CALLBACK WindowProc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         EndPaint(w,&p); return 0;}
     case WM_HOTKEY:
         if(wp==11){if(controller.Any())Reset();else ManualAll(true);}
-        else if(wp==10){POINT point{};if(GetCursorPos(&point)){HMONITOR monitor=MonitorFromPoint(point,MONITOR_DEFAULTTONULL);StopMonitor("@span");for(auto& d:displays)if(d.handle==monitor&&d.identified){if(Running(controller.nodes[d.id].state))StopMonitor(d.id);else controller.Manual(d.id,GetTickCount64(),true);}}}Reconcile();return 0;
+        else if(wp==10&&!topologyPending){POINT point{};if(GetCursorPos(&point)){HMONITOR monitor=MonitorFromPoint(point,MONITOR_DEFAULTTONULL);StopMonitor("@span");for(auto& d:displays)if(d.handle==monitor&&d.identified){if(Running(controller.nodes[d.id].state))StopMonitor(d.id);else controller.Manual(d.id,GetTickCount64(),true);}}}Reconcile();return 0;
     case WM_INPUT:Count(wakeTiming.receipts);Input(reinterpret_cast<HRAWINPUT>(lp));break;
     case kTray:if(lp==WM_RBUTTONUP) Menu(w); else if(lp==WM_LBUTTONUP) {
         if(integration.trayAction==1)ShowSetup();else if(integration.trayAction==2)ShowSettings();else if(integration.trayAction==3)ShowFlyout();
