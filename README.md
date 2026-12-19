@@ -139,12 +139,21 @@ For the portable version, exit DAC and delete its folder. Your settings stay in
 | Toggle protection | Left-click the tray icon (you can change what left-click does) |
 | See every display at once | Tray → **Display controls…** |
 | Keep one display on for a while | **Display controls** → select it → **Keep awake** |
+| Leave the pointer parked on an idle display while typing elsewhere | **Automation** → **Typing follows focus only (this session)** in development builds |
 | Find a display by position | Tray → **Visual display map…** |
 | Pause for a program | **Advanced settings → Profiles / application rules → Add background running rule…** |
 | Rename a display | **Advanced settings** → **Friendly name** → **Save** |
 | Stop everything now | **Ctrl+Alt+Shift+F12** |
 
 ## Good to know
+
+- **Typing follows focus only** starts off each time DAC launches. With
+  per-monitor input enabled, typing counts on the screens containing the
+  focused window. DAC falls back to the pointer if focus is unavailable or
+  stale. Mouse input, explicit input rules and hardware wake routes stay the same.
+- **Media display unknown** means DAC cannot confidently place playback.
+  All screens that respect media stay awake. A screen set to ignore media
+  can still cover, even if you move a video there.
 
 - **Keep awake and app rules only affect DAC.** Windows can still sleep, and a
   monitor can still power itself off.
