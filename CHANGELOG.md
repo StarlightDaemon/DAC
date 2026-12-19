@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a session-only preference for fullscreen browser playback. Idle
+  browser windows on other screens can cover when one fullscreen display
+  matches a single audio session. No tab or title access is needed.
+
 - Added an optional session setting under Automation that lets a screen with
   a parked pointer go idle while you type on another screen. The default
   still credits both displays.

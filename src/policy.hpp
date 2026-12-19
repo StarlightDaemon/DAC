@@ -264,10 +264,44 @@ InputObservation AttributeInput(bool keyboard,const std::string& cursor,const st
     if(keyboard&&!foreground.empty()) observation.targets.insert(foreground);
     observation.certain=!cursor.empty()&&(!keyboard||!foreground.empty())&&age<=250;return observation;
 }
-struct Media { Time at=0; bool valid=false,any=false,ambiguous=false; std::set<std::string> monitors; };
-void AddAudioContribution(Media& media,const Policy& policy,const AppIdentity& identity,bool ambiguous,const std::set<std::string>& ids,bool owned=false) {
+// Only display IDs leave the window scan. Exact bounds exclude maximized
+// windows with a taskbar and windows spanning more than one display.
+struct BrowserHint {
+    std::string id;
+    bool multiple=false;
+    void Observe(const std::string& display,Geometry window,Geometry screen) {
+        if(window.left!=screen.left||window.top!=screen.top||
+           window.right!=screen.right||window.bottom!=screen.bottom)return;
+        if(id.empty())id=display;
+        else if(id!=display)multiple=true;
+    }
+};
+bool KnownBrowser(const std::wstring& name) {
+    for(auto exe:{L"chrome.exe",L"msedge.exe",L"firefox.exe",L"brave.exe",L"opera.exe",L"vivaldi.exe"})
+        if(name==exe)return true;
+    return false;
+}
+struct Media {
+    Time at=0; bool valid=false,any=false,ambiguous=false;
+    std::set<std::string> monitors;
+    std::string browserScreen{};
+};
+void MergeEndpoint(Media& total,const Media& sample) {
+    total.valid=total.valid&&sample.valid;
+    if(!sample.any)return;
+    if(total.any)total.browserScreen.clear();
+    else total.browserScreen=sample.browserScreen;
+    total.any=true;
+    total.ambiguous=total.ambiguous||sample.ambiguous;
+    total.monitors.insert(sample.monitors.begin(),sample.monitors.end());
+}
+void AddAudioContribution(Media& media,const Policy& policy,const AppIdentity& identity,bool ambiguous,const std::set<std::string>& ids,bool owned=false,const BrowserHint& hint={}) {
     if(owned)return;
     if(!ambiguous&&identity.known)for(auto& rule:policy.rules)if(rule.enabled&&rule.kind==1&&RuleMatch(rule,identity)&&(rule.global||!ids.empty()))return;
+    // Multiple contributing audio sessions cannot be separated by geometry.
+    if(!media.any&&!ambiguous&&identity.known&&!hint.multiple&&ids.size()>1&&ids.contains(hint.id))
+        media.browserScreen=hint.id;
+    else media.browserScreen.clear();
     media.any=true;media.monitors.insert(ids.begin(),ids.end());media.ambiguous=media.ambiguous||ambiguous||ids.empty()||!identity.known;
 }
 bool AudioBlocks(bool active,bool includeMuted,bool sessionMute,bool endpointMute,float peak,float volume,float endpointVolume) {
@@ -437,6 +471,7 @@ struct Controller {
             if(AcceptInput(id,n,eventAt)&&(!local||(certain&&targets.contains(id))||id=="@span")){AccountAccepted(n);n={now,++serial,State::Desktop,false};}}
     }
     // Session-only. Keep explicit overrides, shared input and hardware wake routes intact.
+    bool preferFullscreenBrowser=false;
     bool focusTyping=false;
     bool TargetsDisplay(const std::string& id,const Preference& p,bool keyboard,bool pointer,
                         bool focused,bool focusAvailable) const {
@@ -465,6 +500,12 @@ struct Controller {
         auto p=Pref(id);manualPreferences[id]=p;int saver=presentation==-2?Presentation(p):presentation;
         it->second={now,++serial,saver<0?State::Black:State::Launching,true,now,sticky,saver};
     }
+    bool BrowserPeerMayIdle(const Media& m,const std::string& id,const Preference& p) const {
+        if(!preferFullscreenBrowser||m.browserScreen.empty()||id==m.browserScreen||
+           p.hardware||p.media>=0||!nodes.contains(m.browserScreen))return false;
+        auto target=Pref(m.browserScreen);
+        return target.enabled&&target.media!=0;
+    }
     Reason Inhibitor(const std::string& id,const Media& m,Time now,uint32_t& flags) const {
         auto& c=PolicyNow();auto p=Pref(id);Reason primary=Reason::Idle;auto add=[&](Reason r){flags|=1u<<static_cast<unsigned>(r);if(primary==Reason::Idle)primary=r;};
         if(c.controllerInput&&activityStale)add(Reason::Stale);
@@ -473,7 +514,7 @@ struct Controller {
         if(p.fullscreen&&fullscreen.contains(id))add(Reason::Fullscreen);
         if(p.media<0?c.media:p.media!=0){if(!m.valid||now<m.at||now-m.at>static_cast<Time>(std::max(2000,c.poll*2)))add(Reason::Stale);
             else if(m.any&&c.perMedia&&m.ambiguous)add(Reason::UnassignedMedia);
-            else if(m.any&&(!c.perMedia||m.monitors.contains(id)))add(Reason::Media);}
+            else if(m.any&&(!c.perMedia||(m.monitors.contains(id)&&!BrowserPeerMayIdle(m,id,p))))add(Reason::Media);}
         return primary;
     }
     bool Suppress(const std::string& id,const Media& m,Time now)const{uint32_t flags=0;return Inhibitor(id,m,now,flags)!=Reason::Idle;}
