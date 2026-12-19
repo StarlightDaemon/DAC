@@ -151,6 +151,14 @@ For the portable version, exit DAC and delete its folder. Your settings stay in
   per-monitor input enabled, typing counts on the screens containing the
   focused window. DAC falls back to the pointer if focus is unavailable or
   stale. Mouse input, explicit input rules and hardware wake routes stay the same.
+- **Automation → Prefer fullscreen browser for playback (this session)**
+  is off by default in development builds. Use it when watching fullscreen
+  video while another window of that browser sits idle on a different
+  screen. With per-monitor media enabled, DAC can let that other screen
+  cover. DAC checks window bounds without reading titles, URLs or tab data.
+  A fullscreen document can look just like video, so leave this off when
+  watching windowed video alongside fullscreen browsing. Multiple contributing
+  audio sessions or competing fullscreen displays keep the wider hold.
 - **Media display unknown** means DAC cannot confidently place playback.
   All screens that respect media stay awake. A screen set to ignore media
   can still cover, even if you move a video there.

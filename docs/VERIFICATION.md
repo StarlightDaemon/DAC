@@ -39,13 +39,22 @@ foreground window on a private desktop.
 | Reading | A 15-minute hold affects one screen. The first poll after expiry starts a fresh idle interval. |
 | Move playback, then pause | The destination opens. The old screen covers at 20 seconds and the destination at 23 seconds after accounting for audio grace. |
 | Pointer wake | Only the targeted cover opens. The other two histories remain unchanged. |
+| Fullscreen browser preference | With the option off both browser displays stay visible. With it on, only the idle windowed peer covers at 10 s. Moving fullscreen playback at 11 s opens the destination. |
+| Browser conflicts | No exact fit, two fullscreen displays, ambiguous audio, or two contributing sessions on one or more endpoints retain the wider hold. Silent endpoints do not cancel a valid hint. |
 | Shared player or missing window | Two matched screens stay visible. An uncertain assignment holds every media-aware screen and explains why. The ignore-media override remains local. |
 | Reset, remove and reorder | A queued event before reconnection is rejected. Name and timeout follow the synthetic ID. |
 
-The tray option starts off and applies to inherited per-monitor input.
+The typing option starts off and applies to inherited per-monitor input.
 Missing focus or input older than 250 ms falls back to the pointer.
 Shared input, explicit input overrides and hardware-enabled targets retain
 their previous routing. The option does not change saved settings.
+
+The browser option also starts off. It uses exact frame bounds already
+collected during the audio window scan for Chrome, Edge, Firefox, Brave,
+Opera and Vivaldi. Explicit media overrides, shared media and hardware
+wake paths take priority. A disabled or media-ignoring fullscreen target
+cannot release a peer. The fixture supplies rectangles and session matches,
+including negative coordinates. It cannot tell which tab is actually audible.
 
 The pause case supplies quiet samples. The policy suite tests session and
 endpoint mute separately through AudioBlocks. These checks assume window

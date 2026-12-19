@@ -841,7 +841,7 @@ bool IsOwned(DWORD pid) {
     bool owned=false; for(auto job:jobs) { BOOL inJob=FALSE; if(IsProcessInJob(process,job,&inJob)&&inJob) owned=true; CloseHandle(job); }
     return owned;
 }
-struct WindowMatch { DWORD pid; std::wstring name; const std::vector<Display>* displays; std::set<std::string> ids; };
+struct WindowMatch { DWORD pid; std::wstring name; const std::vector<Display>* displays; std::set<std::string> ids; BrowserHint hint{}; };
 BOOL CALLBACK MatchWindow(HWND w,LPARAM lp) {
     auto& q=*reinterpret_cast<WindowMatch*>(lp);
     if(!IsWindowVisible(w)||IsIconic(w)||(GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_TOOLWINDOW)) return TRUE;
@@ -850,7 +850,10 @@ BOOL CALLBACK MatchWindow(HWND w,LPARAM lp) {
     if(pid!=q.pid && (q.name.empty()||ImageName(pid)!=q.name)) return TRUE;
     RECT r{}; if(FAILED(DwmGetWindowAttribute(w,DWMWA_EXTENDED_FRAME_BOUNDS,&r,sizeof(r)))&&!GetWindowRect(w,&r)) return TRUE;
     bool matched=false;
-    for(auto& d:*q.displays) if(MediaOverlap({r.left,r.top,r.right,r.bottom},{d.rect.left,d.rect.top,d.rect.right,d.rect.bottom})) {q.ids.insert(d.id);matched=true;}
+    for(auto& d:*q.displays) if(MediaOverlap({r.left,r.top,r.right,r.bottom},{d.rect.left,d.rect.top,d.rect.right,d.rect.bottom})) {
+        q.ids.insert(d.id);matched=true;
+        q.hint.Observe(d.id,{r.left,r.top,r.right,r.bottom},{d.rect.left,d.rect.top,d.rect.right,d.rect.bottom});
+    }
     if(!matched) {POINT center{r.left+(r.right-r.left)/2,r.top+(r.bottom-r.top)/2};for(auto& d:*q.displays) if(PtInRect(&d.rect,center)) q.ids.insert(d.id);}
     return TRUE;
 }
@@ -882,8 +885,9 @@ Media ObserveEndpoint(IMMDevice* endpoint,const Config& c,const std::vector<Disp
         if(!AudioBlocks(true,c.muted,mute,deviceMuted,peak,level,deviceLevel)) continue;
         auto identity=ProcessIdentity(pid);
         WindowMatch match{pid,ImageName(pid),&list,{}};
-        EnumWindows(MatchWindow,reinterpret_cast<LPARAM>(&match));
-        AddAudioContribution(m,c,identity,ambiguous,match.ids);
+        if(!EnumWindows(MatchWindow,reinterpret_cast<LPARAM>(&match)))ambiguous=true;
+        if(!KnownBrowser(match.name))match.hint={};
+        AddAudioContribution(m,c,identity,ambiguous,match.ids,false,match.hint);
     }
     return m;
 }
@@ -895,7 +899,7 @@ Media ObserveMedia(const Config& c,const std::vector<Display>& list) {
     if(FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,__uuidof(IMMDeviceEnumerator),reinterpret_cast<void**>(enumerator.out())))||FAILED(enumerator->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,endpoints.out())))return m;
     UINT count=0;if(FAILED(endpoints->GetCount(&count))||count>64)return m;m.valid=true;
     for(UINT i=0;i<count;++i){Com<IMMDevice> endpoint;if(FAILED(endpoints->Item(i,endpoint.out()))){m.valid=false;continue;}
-        auto sample=ObserveEndpoint(endpoint.p,c,list);m.valid=m.valid&&sample.valid;m.any=m.any||sample.any;m.ambiguous=m.ambiguous||sample.ambiguous;m.monitors.insert(sample.monitors.begin(),sample.monitors.end());}
+        MergeEndpoint(m,ObserveEndpoint(endpoint.p,c,list));}
     return m;
 }
 struct XInputAdapter {
@@ -1963,6 +1967,7 @@ void Menu(HWND w) {
     append(presentations,MF_STRING,6,L"Span desktop using current monitor's saver");
     append(presentations,MF_STRING,7,L"Black all enabled monitors");
     append(automation,MF_STRING|(controller.paused?MF_CHECKED:0),2,L"Pause for this session");
+    append(automation,MF_STRING|(controller.preferFullscreenBrowser?MF_CHECKED:0),66,L"Prefer fullscreen browser for playback (this session)");
     append(automation,MF_STRING|(controller.focusTyping?MF_CHECKED:0),65,L"Typing follows focus only (this session)");
     append(automation,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<4;++i){int minutes[]={5,15,30,60};auto label=L"Snooze automatic for "+std::to_wstring(minutes[i])+L" minutes";append(automation,MF_STRING,10+i,label.c_str());}
@@ -2023,6 +2028,7 @@ void Menu(HWND w) {
     if(choice==1) { if(stopIntent) Reset(); else ManualAll(); }
     else if(choice==2) { controller.paused=!controller.paused; Reset(); }
     else if(choice==3) ShowSettings(); else if(choice==4) SetEvent(stopEvent);
+    else if(choice==66) controller.preferFullscreenBrowser=!controller.preferFullscreenBrowser;
     else if(choice==65) controller.focusTyping=!controller.focusTyping;
     else if(choice==5) ManualAll(true);
     else if(choice==6) {HMONITOR monitor=MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST);int saver=-1;std::string source;for(auto& d:displays)if(d.handle==monitor){saver=controller.Pref(d.id).saver;source=d.id;}

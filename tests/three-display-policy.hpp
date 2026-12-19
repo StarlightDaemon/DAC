@@ -111,6 +111,64 @@ void ThreeDisplayPolicy() {
         Check(black(c,idle)&&!black(c,video),"tri: explicit ignore-media override stays local");
 
         c=desk();
+        // A single browser session has a fullscreen window and a windowed peer.
+        const Geometry left{-1920,0,0,1080},right{0,0,1920,1080};
+        BrowserHint hint;
+        hint.Observe(idle,{0,0,1920,1040},right);
+        hint.Observe(video,{-1920,0,1920,1080},left);
+        Check(hint.id.empty(),"tri: maximized and spanning windows provide no hint");
+        hint.Observe(video,left,left);
+        hint.Observe(video,left,left);
+        Check(KnownBrowser(L"chrome.exe")&&KnownBrowser(L"msedge.exe")&&KnownBrowser(L"firefox.exe")&&
+            !KnownBrowser(L"player.exe")&&!KnownBrowser(L"fakechrome.exe"),"tri: exact browser names");
+        auto browser=[&](Time now,const BrowserHint& candidate,bool ambiguous=false){
+            auto m=quiet(now);
+            AddAudioContribution(m,c.config,{"","chrome.exe",true},ambiguous,{video,idle},false,candidate);
+            return m;
+        };
+        auto playback=browser(10000,hint);
+        c.Activity(9000,true,work,{work},true);
+        c.Tick(10000,playback);
+        Check(!black(c,idle)&&!black(c,video),"tri: default holds both browser windows");
+        c=desk();
+        c.preferFullscreenBrowser=true;
+        c.Activity(9000,true,work,{work},true);
+        c.Tick(10000,playback);
+        Check(black(c,idle)&&!black(c,work)&&c.explanations.at(video).primary==Reason::Media,
+            "tri: only windowed peer covers with fullscreen preference");
+        BrowserHint moved;
+        moved.Observe(idle,right,right);
+        c.Tick(11000,browser(11000,moved));
+        Check(!black(c,idle)&&c.explanations.at(video).remaining==9000,
+            "tri: fullscreen transfer wakes destination and releases old screen");
+        auto both=hint;
+        both.Observe(idle,right,right);
+        auto holdsBoth=[&](const Media& m){
+            return c.Suppress(video,m,m.at)&&c.Suppress(idle,m,m.at);
+        };
+        Check(holdsBoth(browser(12000,both))&&holdsBoth(browser(12000,{}))&&
+            holdsBoth(browser(12000,hint,true)),"tri: conflicting, absent or ambiguous hint holds both");
+        auto mixed=playback;
+        AddAudioContribution(mixed,c.config,{"","player.exe",true},false,{video});
+        Check(holdsBoth(mixed),"tri: second active session cancels preference");
+        auto endpoints=quiet(10000);
+        MergeEndpoint(endpoints,playback);
+        MergeEndpoint(endpoints,quiet(10000));
+        Check(!c.Suppress(idle,endpoints,10000),"tri: silent endpoint leaves hint intact");
+        MergeEndpoint(endpoints,playback);
+        Check(holdsBoth(endpoints),"tri: two playing endpoints cancel preference");
+        c.config.perMedia=false;
+        Check(holdsBoth(playback),"tri: global media takes priority");
+        c.config.perMedia=true;
+        c.config.monitors[idle].hardware=true;
+        Check(holdsBoth(playback),"tri: keep hardware peer inhibited");
+        c.config.monitors[idle].hardware=false;
+        c.config.monitors[idle].media=1;
+        Check(holdsBoth(playback),"tri: explicit media preference wins");
+        c.config.monitors[idle].media=-1;
+        c.config.monitors[video].media=0;
+        Check(c.Suppress(idle,playback,10000),"tri: ignored fullscreen target cannot release peers");
+        c=desk();
         c.config.nicknames[video]="Reference";
         c.config.monitors[video].timeout=20;
         c.Tick(10000,quiet(10000));
@@ -125,5 +183,5 @@ void ThreeDisplayPolicy() {
         ++rotations;
     } while(std::next_permutation(ids.begin(),ids.end()));
     Check(rotations==6,"tri: all role assignments");
-    puts("THREE DISPLAY PASS: 6 role orders, typing/video, reading, transfer/pause, shared and unassigned audio, selective wake, reconnect");
+    puts("THREE DISPLAY PASS: 6 role orders, typing/video, reading, transfer/pause, fullscreen browser transfer and conflicts, shared and unassigned audio, selective wake, reconnect");
 }
