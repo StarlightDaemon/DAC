@@ -308,7 +308,7 @@ struct PowerDeadline {
         return recovering&&now>=cancellation&&now-cancellation>=5000?2:0;
     }
 };
-enum class Reason { Disabled,Session,Paused,Snoozed,ManualOnly,App,Fullscreen,Stale,Media,Idle,Dim,Manual,Sticky,Presentation,Fallback,HardwareFault,KeepAwake,Background };
+enum class Reason { Disabled,Session,Paused,Snoozed,ManualOnly,App,Fullscreen,Stale,Media,Idle,Dim,Manual,Sticky,Presentation,Fallback,HardwareFault,KeepAwake,Background,UnassignedMedia };
 enum class DeadlineKind { None,Activation,Presentation,Black,Hardware,KeepAwake };
 struct Explanation {Reason primary=Reason::Idle;uint32_t flags=0;DeadlineKind kind=DeadlineKind::None;Time remaining=0;};
 enum class PowerSource {Unknown,AC,DC};
@@ -436,14 +436,27 @@ struct Controller {
         for(auto& [id,n]:nodes){auto p=Pref(id);bool local=p.input<0?PolicyNow().perInput:p.input!=0;
             if(AcceptInput(id,n,eventAt)&&(!local||(certain&&targets.contains(id))||id=="@span")){AccountAccepted(n);n={now,++serial,State::Desktop,false};}}
     }
+    // Session-only. Keep explicit overrides, shared input and hardware wake routes intact.
+    bool focusTyping=false;
+    bool TargetsDisplay(const std::string& id,const Preference& p,bool keyboard,bool pointer,
+                        bool focused,bool focusAvailable) const {
+        if(id=="@span"||p.input==0)return true;
+        if(p.input==2)return pointer;
+        if(p.input==3)return focused;
+        if(p.input<0){
+            if(!PolicyNow().perInput)return true;
+            if(focusTyping&&keyboard&&focusAvailable&&!p.hardware)return focused;
+        }
+        return pointer||(keyboard&&focused);
+    }
     unsigned Activity(Time now,bool keyboard,const std::string& cursor,const std::set<std::string>& focus,bool certain,Time eventAt=UINT64_MAX,bool focusCertain=true) {
         unsigned accepted=0;
-        for(auto& [id,n]:nodes){auto p=Pref(id);int mode=p.input<0?(PolicyNow().perInput?1:0):p.input;
+        for(auto& [id,n]:nodes){auto p=Pref(id);
             // The queued pointer position is historical. Foreground is only a fresh
             // heuristic: never credit today's focus for an old key or mouse event.
             bool pointer=certain&&cursor==id,focused=certain&&focusCertain&&focus.contains(id);
-            bool hit=mode==0||(mode==2?pointer:mode==3?focused:pointer||(keyboard&&focused));
-            if(AcceptInput(id,n,eventAt)&&(hit||id=="@span")){AccountAccepted(n);n={now,++serial,State::Desktop,false};++accepted;}}
+            bool hit=TargetsDisplay(id,p,keyboard,pointer,focused,certain&&focusCertain&&!focus.empty());
+            if(AcceptInput(id,n,eventAt)&&hit){AccountAccepted(n);n={now,++serial,State::Desktop,false};++accepted;}}
         return accepted;
     }
     int Presentation(const Preference& p)const{return p.batteryBlack&&powerSource==PowerSource::DC?-1:p.saver;}
@@ -459,7 +472,8 @@ struct Controller {
         for(auto& rule:c.rules)if(rule.enabled&&rule.kind==0&&!foreground.owned&&(!foreground.valid||!foreground.app.known||(RuleMatch(rule,foreground.app)&&(rule.global||foreground.monitors.empty()||foreground.monitors.contains(id)))))add(!foreground.valid||!foreground.app.known?Reason::Stale:Reason::App);
         if(p.fullscreen&&fullscreen.contains(id))add(Reason::Fullscreen);
         if(p.media<0?c.media:p.media!=0){if(!m.valid||now<m.at||now-m.at>static_cast<Time>(std::max(2000,c.poll*2)))add(Reason::Stale);
-            else if(m.any&&(!c.perMedia||m.ambiguous||m.monitors.contains(id)))add(Reason::Media);}
+            else if(m.any&&c.perMedia&&m.ambiguous)add(Reason::UnassignedMedia);
+            else if(m.any&&(!c.perMedia||m.monitors.contains(id)))add(Reason::Media);}
         return primary;
     }
     bool Suppress(const std::string& id,const Media& m,Time now)const{uint32_t flags=0;return Inhibitor(id,m,now,flags)!=Reason::Idle;}

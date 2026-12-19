@@ -645,6 +645,12 @@ LRESULT NativeStageAccounting(){
     input.header.dwType=RIM_TYPEKEYBOARD;auto queries=wake_fixture::foregroundQueries.load();DeliverInput(input,NativeMessage(now,300),now);
     Check(wake_fixture::foregroundQueries==queries&&wakeTiming.foregroundUnavailable==unavailable+1&&wakeTiming.foregroundFresh==fresh,"delayed input does not query or invent historical focus");
     NativeCoverageSetup();now=GetTickCount64();DeliverInput(input,NativeMessage(now,0),now);Check(wake_fixture::foregroundQueries==queries+1&&wakeTiming.foregroundFresh==fresh+1,"fresh synthetic foreground attribution counted");
+    NativeCoverageSetup();controller.focusTyping=true;now=GetTickCount64();
+    DeliverInput(input,NativeMessage(now,0),now);
+    Check(Running(controller.nodes.at("0").state)&&!Running(controller.nodes.at("1").state)&&
+        Running(controller.nodes.at("2").state),"focus typing wakes only the synthetic foreground display");
+    Check(SafeDiagnosticEvent(ReasonText(Reason::UnassignedMedia))==ReasonText(Reason::UnassignedMedia),
+        "unassigned media reason is safe for redacted diagnostics");
     DestroyWindow(wake_fixture::focus);wake_fixture::focus=nullptr;wake_fixture::enabled=false;
     NativeCoverageSetup();auto failed=wakeTiming.readFailures.load(),rawFailed=wakeTiming.rawFailure.load();valid=wakeTiming.validTime.load();reads=wakeTiming.readSuccess.load();
     wake_fixture::enabled=true;wake_fixture::readFailure=true;wake_fixture::message=NativeMessage(GetTickCount64(),300);wake_fixture::message.lParam=1;dispatchedMessage=wake_fixture::message;controller.manualPreferences["1"].input=0;injectedObservations=false;Input(reinterpret_cast<HRAWINPUT>(1));injectedObservations=true;dispatchedMessage={};wake_fixture::readFailure=false;wake_fixture::enabled=false;

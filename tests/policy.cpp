@@ -5,6 +5,7 @@ using namespace dac;
 int checks=0;
 void Check(bool ok,const char* what) { ++checks; if(!ok) { fprintf(stderr,"FAIL %s\n",what); std::exit(1); } }
 #include "features-policy.hpp"
+#include "three-display-policy.hpp"
 #include "background-fixture.hpp"
 #include "inspector-background-policy.hpp"
 
@@ -129,7 +130,7 @@ void StandalonePreferences() {
     }
 }
 int main() {
-    StandalonePreferences();FeaturePolicy();BackgroundPolicy();BackgroundIntegrationPolicy();
+    ThreeDisplayPolicy();StandalonePreferences();FeaturePolicy();BackgroundPolicy();BackgroundIntegrationPolicy();
 #ifdef DAC_WAKE_OBSERVABILITY
     WakeAccountingPolicy();
 #endif

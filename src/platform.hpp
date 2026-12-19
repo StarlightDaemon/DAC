@@ -451,7 +451,7 @@ void RequestFaultReset(const std::string& id);
 void QueueNotice(const wchar_t* text);
 void Maintain(Time now);
 std::map<std::string,Reason> lastReasons;
-const char* ReasonText(Reason r){switch(r){case Reason::Disabled:return "Disabled";case Reason::Session:return "Session or tray blocked";case Reason::Paused:return "Paused for this session";case Reason::Snoozed:return "Automatic activation snoozed";case Reason::ManualOnly:return "Manual only";case Reason::App:return "Foreground application rule";case Reason::Fullscreen:return "Fullscreen foreground application";case Reason::Stale:return "Observation unavailable or stale";case Reason::Media:return "Media activity (process/window heuristic)";case Reason::Idle:return "Waiting for idle";case Reason::Dim:return "Software dim warning";case Reason::Manual:return "Manual presentation";case Reason::Sticky:return "Sticky presentation";case Reason::Presentation:return "Presentation active";case Reason::Fallback:return "Presentation failed; black fallback";case Reason::HardwareFault:return "Hardware fault quarantined";case Reason::KeepAwake:return "Temporary keep-awake (DAC automatic protection only)";case Reason::Background:return "Background running-application rule";}return "Unknown";}
+const char* ReasonText(Reason r){switch(r){case Reason::Disabled:return "Disabled";case Reason::Session:return "Session or tray blocked";case Reason::Paused:return "Paused for this session";case Reason::Snoozed:return "Automatic activation snoozed";case Reason::ManualOnly:return "Manual only";case Reason::App:return "Foreground application rule";case Reason::Fullscreen:return "Fullscreen foreground application";case Reason::Stale:return "Observation unavailable or stale";case Reason::UnassignedMedia:return "Media display unknown (all media-aware displays held)";case Reason::Media:return "Media activity (process/window heuristic)";case Reason::Idle:return "Waiting for idle";case Reason::Dim:return "Software dim warning";case Reason::Manual:return "Manual presentation";case Reason::Sticky:return "Sticky presentation";case Reason::Presentation:return "Presentation active";case Reason::Fallback:return "Presentation failed; black fallback";case Reason::HardwareFault:return "Hardware fault quarantined";case Reason::KeepAwake:return "Temporary keep-awake (DAC automatic protection only)";case Reason::Background:return "Background running-application rule";}return "Unknown";}
 std::wstring ExplanationText(const std::string& id) {
     Media m;{std::lock_guard lock(observationLock);m=observation;}auto e=controller.Explain(id,m,GetTickCount64());auto text=Wide(ReasonText(e.primary));
     if(e.kind!=DeadlineKind::None){auto label=e.kind==DeadlineKind::Activation?L" — activation in ":e.kind==DeadlineKind::Presentation?L" — presentation in ":e.kind==DeadlineKind::Black?L" — black in ":e.kind==DeadlineKind::KeepAwake?L" — resumes in ":L" — hardware request in ";text+=label+std::to_wstring((e.remaining+999)/1000)+L" s";}
@@ -1141,9 +1141,9 @@ void DeliverInput(const RAWINPUT& input,const MSG& message,Time now) {
     unsigned accepted=controller.Activity(now,keyboard,cursor,focus,true,at,fresh);
     Count(wakeTiming.accepted,accepted);
     if(!accepted){bool sticky=false,boundary=false,inhibited=false;
-        for(auto& [id,n]:controller.nodes){auto p=controller.Pref(id);int mode=p.input<0?(controller.PolicyNow().perInput?1:0):p.input;
+        for(auto& [id,n]:controller.nodes){auto p=controller.Pref(id);
             bool pointer=cursor==id,foreground=fresh&&focus.contains(id);
-            bool hit=id=="@span"||mode==0||(mode==2?pointer:mode==3?foreground:pointer||(keyboard&&foreground));if(!hit)continue;
+            if(!controller.TargetsDisplay(id,p,keyboard,pointer,foreground,fresh&&!focus.empty()))continue;
             sticky=sticky||n.sticky;boundary=boundary||at<n.last||(n.manual&&at<=n.last)||(Running(n.state)&&at<n.began);inhibited=inhibited||!p.enabled||controller.paused||controller.blocked;
         }
         if(boundary)Count(wakeTiming.boundaryRejected);else if(sticky)Count(wakeTiming.stickyRejected);else if(inhibited)Count(wakeTiming.inhibited);else Count(wakeTiming.unattributed);
@@ -1571,7 +1571,7 @@ std::wstring ConflictText(){BOOL enabled=FALSE;UINT timeout=0;SetLastError(0);bo
     std::wstring result=L"Windows screensaver: "+(a?std::wstring(enabled?L"enabled":L"disabled"):L"query unavailable ("+std::to_wstring(ae)+L")")+L"\nTimeout: "+(b?std::to_wstring(timeout)+L" seconds":L"unavailable ("+std::to_wstring(be)+L")");
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0));unsigned count=0;PROCESSENTRY32W entry{};entry.dwSize=sizeof(entry);bool processQuery=snapshot&&Process32FirstW(snapshot,&entry);if(processQuery)do{for(auto name:{L"oled_aegis.exe",L"idledimmer.exe",L"oled-sleeper.exe",L"lively.exe"})if(_wcsicmp(entry.szExeFile,name)==0)++count;}while(Process32NextW(snapshot,&entry));
     result+=L"\nKnown controller names observed: "+(processQuery?std::to_wstring(count):L"query unavailable")+L" (advisory, not exhaustive).\nNo OS setting or process has been changed. Windows policy may be managed.\nUse Windows Settings > Personalization > Lock screen > Screen saver for details.";return result;}
-std::string SafeDiagnosticEvent(const std::string& event){for(unsigned i=0;i<=static_cast<unsigned>(Reason::Background);++i)if(event==ReasonText(static_cast<Reason>(i)))return event;for(auto allowed:{"saver fallback","owned process started","owned process exit wait expired","too many stopping sessions","dim alpha unavailable","worker creation failed","configuration failed","settings persistence failed","settings save rejected","hardware off accepted","hardware unavailable","hardware wake failed","hardware wake accepted"})if(event==allowed)return event;return "event redacted";}
+std::string SafeDiagnosticEvent(const std::string& event){for(unsigned i=0;i<=static_cast<unsigned>(Reason::UnassignedMedia);++i)if(event==ReasonText(static_cast<Reason>(i)))return event;for(auto allowed:{"saver fallback","owned process started","owned process exit wait expired","too many stopping sessions","dim alpha unavailable","worker creation failed","configuration failed","settings persistence failed","settings save rejected","hardware off accepted","hardware unavailable","hardware wake failed","hardware wake accepted"})if(event==allowed)return event;return "event redacted";}
 std::string SafeDiagnosticAlias(const std::string& alias){int number=0;if(alias.starts_with("Display ")&&Number(alias.substr(8),number)&&number>0&&number<=64)return alias;return "host";}
 std::string DiagnosticText(){std::ostringstream out;out<<"DAC — Display Activity Controls "<<kVersion<<"\nRedacted local diagnostics; no paths, identities, titles or recovery secrets.\n";
     auto& policy=controller.PolicyNow();out<<"automatic="<<policy.automatic<<" timeout="<<policy.timeout<<" poll="<<policy.poll<<" controllerInput="<<policy.controllerInput<<" profileActive="<<!controller.activeProfile.empty()<<"\n";
@@ -1963,6 +1963,7 @@ void Menu(HWND w) {
     append(presentations,MF_STRING,6,L"Span desktop using current monitor's saver");
     append(presentations,MF_STRING,7,L"Black all enabled monitors");
     append(automation,MF_STRING|(controller.paused?MF_CHECKED:0),2,L"Pause for this session");
+    append(automation,MF_STRING|(controller.focusTyping?MF_CHECKED:0),65,L"Typing follows focus only (this session)");
     append(automation,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<4;++i){int minutes[]={5,15,30,60};auto label=L"Snooze automatic for "+std::to_wstring(minutes[i])+L" minutes";append(automation,MF_STRING,10+i,label.c_str());}
     auto remaining=controller.snoozeUntil>GetTickCount64()?(controller.snoozeUntil-GetTickCount64()+999)/1000:0;auto resume=L"Resume now (snooze "+std::to_wstring(remaining)+L" s remaining)";append(automation,MF_STRING,14,resume.c_str());
@@ -2022,6 +2023,7 @@ void Menu(HWND w) {
     if(choice==1) { if(stopIntent) Reset(); else ManualAll(); }
     else if(choice==2) { controller.paused=!controller.paused; Reset(); }
     else if(choice==3) ShowSettings(); else if(choice==4) SetEvent(stopEvent);
+    else if(choice==65) controller.focusTyping=!controller.focusTyping;
     else if(choice==5) ManualAll(true);
     else if(choice==6) {HMONITOR monitor=MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST);int saver=-1;std::string source;for(auto& d:displays)if(d.handle==monitor){saver=controller.Pref(d.id).saver;source=d.id;}
         if(!Span(saver,false,source))Notice(L"Spanning requires every connected monitor to be identified and enabled, and protection unpaused.");}

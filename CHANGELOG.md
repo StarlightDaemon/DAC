@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added an optional session setting under Automation that lets a screen with
+  a parked pointer go idle while you type on another screen. The default
+  still credits both displays.
+- Display controls now explain when media without a clear display assignment
+  keeps all media-aware displays awake.
+
 - Quick setup now rejects outdated Advanced settings drafts, including drafts
   that would restore hardware permissions revoked while the editor was open.
 - Display starts wait for discovery. A failed sticky start releases the affected

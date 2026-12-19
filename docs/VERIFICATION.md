@@ -23,6 +23,35 @@ The raw evidence those development records cite was kept in local development st
 not tracked in this repository. Their results are not publication validation.
 Rerun the commands below before treating this source as validated.
 
+## Three-display regression suite (development builds)
+
+After building, run `ctest --test-dir build/ci-release -R "^policy$" -V`
+using your build directory. Look for `THREE DISPLAY PASS`. The policy test
+feeds the production controller synthetic times and observations for all
+six assignments of video, work and idle roles to three display IDs.
+The separate `nativewake` test exercises keyboard delivery with a synthetic
+foreground window on a private desktop.
+
+| Scenario | Expected result with a ten-second idle interval |
+| --- | --- |
+| Video and typing | Only the idle screen covers at ten seconds. By default a later key also wakes a screen under a parked pointer. |
+| Typing follows focus only | The parked screen can cover and stays covered until pointer activity. A foreground window spanning two screens credits both. |
+| Reading | A 15-minute hold affects one screen. The first poll after expiry starts a fresh idle interval. |
+| Move playback, then pause | The destination opens. The old screen covers at 20 seconds and the destination at 23 seconds after accounting for audio grace. |
+| Pointer wake | Only the targeted cover opens. The other two histories remain unchanged. |
+| Shared player or missing window | Two matched screens stay visible. An uncertain assignment holds every media-aware screen and explains why. The ignore-media override remains local. |
+| Reset, remove and reorder | A queued event before reconnection is rejected. Name and timeout follow the synthetic ID. |
+
+The tray option starts off and applies to inherited per-monitor input.
+Missing focus or input older than 250 ms falls back to the pointer.
+Shared input, explicit input overrides and hardware-enabled targets retain
+their previous routing. The option does not change saved settings.
+
+The pause case supplies quiet samples. The policy suite tests session and
+endpoint mute separately through AudioBlocks. These checks assume window
+matches and stable identifiers. They cannot establish real browser attribution,
+physical panel identity after sleep, or end-to-end wake latency.
+
 ## Source and dependency identity
 
 The publication branch starts directly at DAC's initial commit
