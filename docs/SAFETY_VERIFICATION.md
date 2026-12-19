@@ -1,5 +1,13 @@
 # DAC safety harness verification
 
+## Evidence checks added after the December 6 installation
+
+The verifier checks the candidate hashes and source recorded in the preflight,
+including for older schema 1 evidence. A schema 2 capture stores digests of
+registry values. The verifier converts earlier Run entries in memory for comparison.
+The candidate and its pins are unchanged. New runtime fixes in source are outside
+that candidate and require a separate build and review before physical testing.
+
 ## Post-install verifier correction (2026-12-06)
 
 The owner's first attended Stage 1 run (installation only, 2026-12-06) on the

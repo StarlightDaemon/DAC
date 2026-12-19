@@ -32,8 +32,9 @@ try {
         if ($process.WaitForExit(1000)) { break }
     }
     $exited=$process.HasExited
-    $private=[ordered]@{pid=$ProcessId;path=$path;startUtc=$StartUtc.ToUniversalTime().ToString('o');samples=@($samples.ToArray());exitObserved=$exited;exitUtc=$(if ($exited) {$process.ExitTime.ToUniversalTime().ToString('o')} else {$null})}
-    $summary=[ordered]@{schema=1;source=$script:SafetyIdentity.source;executableSha256=$script:SafetyIdentity.executable;stage=$Stage;targets=$Targets;automated=[ordered]@{identityMatched=$true;exitObserved=$exited;samples=$samples.Count};operatorReported=[ordered]@{visibleOutcome=$VisibleOutcome;recoveryUsed=$RecoveryUsed};inputCounters='Use the existing DAC redacted diagnostic export; no input is intercepted.'}
+    $exitCode=if ($exited) { $process.ExitCode } else { $null }
+    $private=[ordered]@{exitCode=$exitCode;pid=$ProcessId;path=$path;startUtc=$StartUtc.ToUniversalTime().ToString('o');samples=@($samples.ToArray());exitObserved=$exited;exitUtc=$(if ($exited) {$process.ExitTime.ToUniversalTime().ToString('o')} else {$null})}
+    $summary=[ordered]@{schema=1;source=$script:SafetyIdentity.source;executableSha256=$script:SafetyIdentity.executable;stage=$Stage;targets=$Targets;automated=[ordered]@{identityMatched=$true;exitObserved=$exited;exitCode=$exitCode;samples=$samples.Count};operatorReported=[ordered]@{visibleOutcome=$VisibleOutcome;recoveryUsed=$RecoveryUsed};inputCounters='Use the existing DAC redacted diagnostic export; no input is intercepted.'}
     if ($Capture) { $summary.evidenceId=Save-SafetyEvidence $summary $private }
     $summary | ConvertTo-Json -Depth 8
 } catch {
